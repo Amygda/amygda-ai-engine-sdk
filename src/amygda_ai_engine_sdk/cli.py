@@ -73,7 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
         target.add_argument(
             "--base-url",
             default=None if defaults else argparse.SUPPRESS,
-            help="API root (default: AIENGINE_BASE_URL or http://localhost:8000)",
+            help="your own installation, e.g. http://localhost:8000 (default: AIENGINE_BASE_URL, else the Amygda cloud)",
         )
         target.add_argument(
             "--api-key",

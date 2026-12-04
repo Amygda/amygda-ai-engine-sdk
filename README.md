@@ -20,18 +20,16 @@ The SDK works the same either way; only the setup differs.
 |---|---|---|
 | Where the analysis runs | on Amygda's servers | on your computer or server, in Docker |
 | Where your data goes | uploaded to Amygda for the session, deleted when it ends | nowhere: it stays on your machine |
-| What you get from Amygda | an **address** and an **API key** | a **licence file** |
+| What you get from Amygda | an **API key** | a **licence file** |
 | What you need to install | only this SDK | this SDK and [Docker](https://docs.docker.com/get-docker/) |
 | Who creates API keys | Amygda | you, with one command |
 | Web app | the address Amygda gave you | `http://localhost:8080` (start it with `--with-web`) |
 
 ### Amygda cloud
 
-Ask Amygda for access. You receive the address of the AI Engine and your API key. Set them
-once in your shell (or in your notebook's environment):
+Ask Amygda for an API key. Set it once in your shell (or in your notebook's environment):
 
 ```bash
-export AIENGINE_BASE_URL=<the address Amygda gave you>
 export AIENGINE_API_KEY=<your key>
 amygda-ai-engine health      # says "ready" when everything is set up
 ```
@@ -56,7 +54,8 @@ docker compose -p amygda-ai-engine exec api amygda-ai-engine-admin orgs create "
 docker compose -p amygda-ai-engine exec api amygda-ai-engine-admin keys create --org "My team" --name "my key"
 ```
 
-The key is shown once; keep it safe. Then:
+The key is shown once; keep it safe. Then point the SDK at your machine as well as setting
+the key:
 
 ```bash
 export AIENGINE_BASE_URL=http://localhost:8000
@@ -70,7 +69,9 @@ is renewed, run `local up` again with the new file.
 ### Keys and licences in short
 
 - **API key**: needed for every request, cloud or local. Keep it in `AIENGINE_API_KEY`, not in
-  your code or notebooks. You can also pass it in code: `Client(api_key=..., base_url=...)`.
+  your code or notebooks.
+- **Address**: only on your own machine, `AIENGINE_BASE_URL=http://localhost:8000`. Without it
+  the SDK connects to Amygda's cloud.
 - **Licence file**: needed only on your own machine. Without a valid one the AI Engine starts
   but refuses every request, and `amygda-ai-engine health` tells you what is wrong.
 
@@ -82,8 +83,8 @@ analysis, starts from settings suggested for your data, explains any change it m
 warnings before reporting numbers, and keeps a log of every run with code to reproduce it (in
 `aie-work/`).
 
-1. Install the SDK and connect it, as above (cloud: set `AIENGINE_BASE_URL` and
-   `AIENGINE_API_KEY`; own machine: `local up`, then the same two variables).
+1. Install the SDK and connect it, as above (cloud: set `AIENGINE_API_KEY`; own machine:
+   `local up`, then `AIENGINE_BASE_URL` and `AIENGINE_API_KEY`).
 2. In the folder where you will work with the agent, install the skill:
 
    ```bash
@@ -110,12 +111,13 @@ If a user asks you to set up the Amygda AI Engine SDK:
 
 1. Install it into the user's Python environment:
    `pip install "amygda-ai-engine-sdk[plot] @ git+https://github.com/Amygda/amygda-ai-engine-sdk"`.
-2. Ask the user which they use, Amygda cloud or their own machine (see the table above), and
-   have them set `AIENGINE_BASE_URL` and `AIENGINE_API_KEY` themselves. Never ask for the key
-   in the chat and never write it to a file. On their own machine, they run `local up` with
-   their licence file and create the key with the commands it prints.
+2. Ask the user which they use, Amygda cloud or their own machine (see the table above).
+   Cloud: have them set `AIENGINE_API_KEY` themselves; nothing else is needed. Own machine:
+   they run `local up` with their licence file, create a key with the commands it prints, and
+   set `AIENGINE_BASE_URL=http://localhost:8000` and `AIENGINE_API_KEY`. Never ask for the key
+   in the chat and never write it to a file.
 3. Run `amygda-ai-engine health`. It must say `ready`; otherwise its message says what is
-   missing (address, key or licence).
+   missing (key or licence).
 4. Run `amygda-ai-engine skill install` (with `--agent` for your agent) in the user's working
    folder, then tell the user to start a new session so the skill loads. From then on, follow
    the skill.
@@ -223,7 +225,7 @@ Every error the SDK raises is an `AIEngineSDKError`, and its message says what t
 
 | Error | Usually means |
 |---|---|
-| `ConfigurationError` | no API key set, or the address is mistyped |
+| `ConfigurationError` | no API key set, or `AIENGINE_BASE_URL` is mistyped |
 | `AuthenticationError` | the key is wrong, revoked or expired |
 | `CompatibilityError` | the SDK and the AI Engine are too far apart; the message says which to update |
 | `ValidationError` | a setting is out of range; the message names it |

@@ -46,15 +46,15 @@ _READY_POLL_SECONDS = 1.0
 class Client:
     """Connection to an ai-engine API.
 
-    ``base_url`` is the only difference between the hosted service, an on-prem installation
-    and a laptop (``amygda-ai-engine local up``).
+    Connects to the Amygda cloud unless ``base_url`` (or ``AIENGINE_BASE_URL``) points at your
+    own installation, such as ``http://localhost:8000`` after ``amygda-ai-engine local up``.
 
     Args:
         api_key: the API key. Falls back to the ``AIENGINE_API_KEY`` environment variable.
             Without a key only :meth:`health` and :meth:`wait_until_ready` work; every other
             call raises :class:`~amygda_ai_engine_sdk.ConfigurationError` before any request.
-        base_url: root of the API, e.g. ``https://ai-engine.example.com``. Falls back to
-            ``AIENGINE_BASE_URL`` and then to ``http://localhost:8000``.
+        base_url: address of your own installation, e.g. ``http://localhost:8000``. Falls back
+            to ``AIENGINE_BASE_URL`` and then to the Amygda cloud.
         timeout: seconds for ordinary requests. ``None`` reads ``AIENGINE_TIMEOUT``
             (default 30). Uploads and downloads use at least 600 s.
         max_retries: how often a safe request (GET/HEAD/DELETE and run submission) is repeated
@@ -62,7 +62,7 @@ class Client:
         transport: an ``httpx`` transport; used by tests (``httpx.MockTransport``).
 
     Example:
-        >>> client = Client()                      # reads AIENGINE_API_KEY / AIENGINE_BASE_URL
+        >>> client = Client()                      # reads AIENGINE_API_KEY
         >>> client.wait_until_ready()
         >>> with client.session(name="review") as session:
         ...     dataset = session.upload("rail.csv")

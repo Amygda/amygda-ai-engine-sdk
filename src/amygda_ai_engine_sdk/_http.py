@@ -34,7 +34,8 @@ from amygda_ai_engine_sdk.errors import (
     ValidationError,
 )
 
-DEFAULT_BASE_URL = "http://localhost:8000"
+#: The Amygda cloud. Your own installation: set ``AIENGINE_BASE_URL`` (e.g. ``http://localhost:8000``).
+DEFAULT_BASE_URL = "https://ai-engine-v2-api-5zahewac6q-nw.a.run.app"
 API_KEY_ENV = "AIENGINE_API_KEY"
 BASE_URL_ENV = "AIENGINE_BASE_URL"
 TIMEOUT_ENV = "AIENGINE_TIMEOUT"
@@ -209,7 +210,7 @@ class HttpTransport:
     Args:
         api_key: the secret key, or ``None`` to fall back to ``AIENGINE_API_KEY``.
         base_url: the API root, or ``None`` to fall back to ``AIENGINE_BASE_URL`` and then
-            ``http://localhost:8000``.
+            the Amygda cloud (``DEFAULT_BASE_URL``).
         timeout: seconds for ordinary requests (``None`` → ``AIENGINE_TIMEOUT`` → 30).
         max_retries: how many times a retryable request is repeated.
         transport: an ``httpx`` transport, used by tests (``httpx.MockTransport``).

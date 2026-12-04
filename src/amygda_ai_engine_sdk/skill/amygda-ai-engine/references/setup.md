@@ -19,13 +19,13 @@ It only replaces or removes copies it installed itself (it writes a marker file)
 
 ## Connect
 
-The SDK reads two environment variables; `base_url` is the only difference between the hosted
-service, an on-prem installation and a laptop.
+The SDK reads its settings from environment variables. With Amygda's cloud only the API key is
+needed; `AIENGINE_BASE_URL` is set only when the user runs the AI Engine themselves.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `AIENGINE_API_KEY` | API key (`aie_...`) | required |
-| `AIENGINE_BASE_URL` | API root | `http://localhost:8000` |
+| `AIENGINE_BASE_URL` | address of the user's own installation | Amygda's cloud |
 | `AIENGINE_TIMEOUT` | seconds per ordinary request | 30 |
 
 Rules for the key:
@@ -56,7 +56,7 @@ which one to upgrade (`pip install -U amygda-ai-engine-sdk` for the SDK).
 
 | Deployment | `AIENGINE_BASE_URL` | Key comes from |
 |---|---|---|
-| Hosted | the URL Amygda gave the user | Amygda |
+| Amygda cloud | not set | Amygda |
 | On-prem | the URL of their installation | their administrator (`amygda-ai-engine-admin keys create`) |
 | Local (Docker) | `http://localhost:8000` (or `--port`) | `amygda-ai-engine-admin`, see below |
 

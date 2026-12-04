@@ -4,7 +4,7 @@ Quick start::
 
     from amygda_ai_engine_sdk import Client
 
-    client = Client()                 # AIENGINE_API_KEY, AIENGINE_BASE_URL
+    client = Client()                 # your key from AIENGINE_API_KEY
     client.wait_until_ready()
     print(client.describe())          # what the API can do
 
@@ -16,10 +16,10 @@ Quick start::
         print(result.summary, result.warnings)
         changes = result.table("changes")
 
-The SDK holds no analytics and no defaults of its own: operations, config fields and guidance
-come from the connected API (``client.modules()``, ``client.describe(module, operation)``).
-``base_url`` is the only difference between the hosted service, an on-prem installation and a
-laptop.
+``client.modules()`` lists what you can run and ``client.describe(module, operation)`` the
+settings of one analysis. The client connects to the Amygda cloud with your API key; to use the
+AI Engine on your own machine instead, set ``AIENGINE_BASE_URL`` (e.g. ``http://localhost:8000``
+after ``amygda-ai-engine local up``).
 """
 
 from amygda_ai_engine_sdk._http import DEFAULT_BASE_URL, MIN_API_VERSION

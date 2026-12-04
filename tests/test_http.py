@@ -19,6 +19,7 @@ from amygda_ai_engine_sdk import (
     __version__,
 )
 from amygda_ai_engine_sdk._http import (
+    DEFAULT_BASE_URL,
     HttpTransport,
     check_api_version,
     mask_key,
@@ -50,7 +51,13 @@ def test_arguments_win_over_environment(monkeypatch, api):
     assert api.last().headers["X-API-Key"] == "aie_from_arg_000000000000"
 
 
-def test_default_base_url():
+def test_default_base_url_is_the_amygda_cloud():
+    assert Client(api_key="aie_x").base_url == DEFAULT_BASE_URL
+    assert DEFAULT_BASE_URL.startswith("https://")
+
+
+def test_base_url_env_points_at_your_own_installation(monkeypatch):
+    monkeypatch.setenv("AIENGINE_BASE_URL", "http://localhost:8000/")
     assert Client(api_key="aie_x").base_url == "http://localhost:8000"
 
 

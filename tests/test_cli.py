@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 import amygda_ai_engine_sdk
-from amygda_ai_engine_sdk import Client, __version__, cli
+from amygda_ai_engine_sdk import DEFAULT_BASE_URL, Client, __version__, cli
 
 PACKAGE_ROOT = Path(__file__).parents[1]
 
@@ -46,7 +46,7 @@ def test_version(run, api):
     assert code == 0
     assert out.splitlines() == [
         f"amygda-ai-engine-sdk {__version__}",
-        "API 1.0.0 (core 2.0.0) at http://localhost:8000",
+        f"API 1.0.0 (core 2.0.0) at {DEFAULT_BASE_URL}",
     ]
     code, out, _ = run("version", "--json", "--base-url", "http://other.test")
     assert json.loads(out) == {"sdk_version": __version__, "base_url": "http://other.test",
@@ -66,7 +66,7 @@ def test_health(run, api, helpers):
     api.add("GET", "/v1/ready", {"status": "ready"})
     api.add("GET", "/v1/me", helpers.load("me"))
     code, out, _ = run("health")
-    assert code == 0 and out.strip() == "ready: API 1.0.0 (core 2.0.0) at http://localhost:8000"
+    assert code == 0 and out.strip() == f"ready: API 1.0.0 (core 2.0.0) at {DEFAULT_BASE_URL}"
     code, out, _ = run("--json", "health")  # global options work before the command too
     assert code == 0 and json.loads(out)["api_version"] == "1.0.0"
 
