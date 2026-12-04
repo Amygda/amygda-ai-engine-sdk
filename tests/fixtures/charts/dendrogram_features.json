@@ -1,0 +1,200 @@
+{
+  "description": "Feature-intelligence hierarchical clustering: one line trace per link (group 0 muted), leaf labels as ticks, a dashed cutoff line.",
+  "chart": {
+    "id": "feature_dendrogram",
+    "kind": "dendrogram",
+    "title": "Feature clusters",
+    "description": "Features that join lower are more alike; the dashed line is the cut.",
+    "x": {
+      "title": "Distance (1 - |r|)"
+    },
+    "y": {
+      "title": "Feature"
+    },
+    "dendrogram": {
+      "segments_table": "segments",
+      "leaves_table": "leaves",
+      "cutoff": 0.8,
+      "cutoff_label": "Cut at 0.8"
+    }
+  },
+  "tables": {
+    "segments": {
+      "name": "segments",
+      "columns": [
+        {
+          "name": "link_id",
+          "dtype": "int"
+        },
+        {
+          "name": "point_order",
+          "dtype": "int"
+        },
+        {
+          "name": "position",
+          "dtype": "int"
+        },
+        {
+          "name": "distance",
+          "dtype": "float"
+        },
+        {
+          "name": "group",
+          "dtype": "int"
+        }
+      ],
+      "rows": [
+        [
+          0,
+          0,
+          5,
+          0.0,
+          1
+        ],
+        [
+          0,
+          1,
+          5,
+          0.4,
+          1
+        ],
+        [
+          0,
+          2,
+          15,
+          0.4,
+          1
+        ],
+        [
+          0,
+          3,
+          15,
+          0.0,
+          1
+        ],
+        [
+          1,
+          0,
+          25,
+          0.0,
+          2
+        ],
+        [
+          1,
+          1,
+          25,
+          0.55,
+          2
+        ],
+        [
+          1,
+          2,
+          35,
+          0.55,
+          2
+        ],
+        [
+          1,
+          3,
+          35,
+          0.0,
+          2
+        ],
+        [
+          2,
+          0,
+          10,
+          0.4,
+          0
+        ],
+        [
+          2,
+          1,
+          10,
+          1.3,
+          0
+        ],
+        [
+          2,
+          2,
+          30,
+          1.3,
+          0
+        ],
+        [
+          2,
+          3,
+          30,
+          0.55,
+          0
+        ]
+      ],
+      "total_rows": 12,
+      "offset": 0,
+      "limit": 12
+    },
+    "leaves": {
+      "name": "leaves",
+      "columns": [
+        {
+          "name": "position",
+          "dtype": "float"
+        },
+        {
+          "name": "label",
+          "dtype": "string"
+        },
+        {
+          "name": "group",
+          "dtype": "int"
+        }
+      ],
+      "rows": [
+        [
+          5.0,
+          "engine_speed",
+          1
+        ],
+        [
+          15.0,
+          "fuel_rate",
+          1
+        ],
+        [
+          25.0,
+          "oil_temp",
+          2
+        ],
+        [
+          35.0,
+          "coolant_temp",
+          2
+        ]
+      ],
+      "total_rows": 4,
+      "offset": 0,
+      "limit": 4
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "scatter",
+      "name": null,
+      "mode": "lines",
+      "n_points": 4
+    },
+    {
+      "type": "scatter",
+      "name": null,
+      "mode": "lines",
+      "n_points": 4
+    },
+    {
+      "type": "scatter",
+      "name": null,
+      "mode": "lines",
+      "n_points": 4
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "run_id": "run_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "module": "change_detection",
+  "operation": "tune",
+  "summary": {
+    "features_tuned": 1,
+    "total_changes": 14,
+    "positive_changes": 8,
+    "negative_changes": 6,
+    "best_score": 100.0
+  },
+  "tables": [
+    {
+      "name": "parameters",
+      "rows": 1,
+      "columns": [
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "forget_factor",
+          "dtype": "float"
+        }
+      ],
+      "description": "Tuned parameters per feature."
+    },
+    {
+      "name": "changes",
+      "rows": 14,
+      "columns": [
+        {
+          "name": "equipment_id",
+          "dtype": "string"
+        }
+      ],
+      "description": "One row per detected change."
+    },
+    {
+      "name": "series",
+      "rows": 588,
+      "columns": [
+        {
+          "name": "timestamp",
+          "dtype": "datetime"
+        }
+      ],
+      "description": "Signal and trend."
+    }
+  ],
+  "charts": [
+    {
+      "id": "ewma_series",
+      "kind": "line",
+      "title": "Change detection",
+      "description": "Raw signal with its smoothed trend; vertical lines mark where a change starts.",
+      "table": "series",
+      "facet": [
+        {
+          "field": "feature",
+          "mode": "select",
+          "title": "Feature"
+        },
+        {
+          "field": "equipment_id",
+          "mode": "tabs",
+          "title": "Equipment"
+        }
+      ],
+      "x": {
+        "field": "timestamp",
+        "title": "Timestamp",
+        "type": "time"
+      },
+      "y": {
+        "title": "Value"
+      },
+      "series": [
+        {
+          "y": "value",
+          "name": "Signal",
+          "color": "series_4"
+        },
+        {
+          "y": "ewma_mean",
+          "name": "Smoothed trend",
+          "color": "accent"
+        }
+      ],
+      "annotations": [
+        {
+          "type": "vspan",
+          "table": "changes",
+          "x0_field": "start_time",
+          "x1_field": "end_time",
+          "filter": [
+            {
+              "field": "direction",
+              "op": "eq",
+              "value": "positive"
+            }
+          ],
+          "color": "success",
+          "opacity": 0.15
+        },
+        {
+          "type": "vline",
+          "table": "changes",
+          "x_field": "start_time",
+          "filter": [
+            {
+              "field": "direction",
+              "op": "eq",
+              "value": "positive"
+            }
+          ],
+          "name": "Positive change",
+          "color": "success",
+          "width": 3
+        },
+        {
+          "type": "vspan",
+          "table": "changes",
+          "x0_field": "start_time",
+          "x1_field": "end_time",
+          "filter": [
+            {
+              "field": "direction",
+              "op": "eq",
+              "value": "negative"
+            }
+          ],
+          "color": "danger",
+          "opacity": 0.15
+        },
+        {
+          "type": "vline",
+          "table": "changes",
+          "x_field": "start_time",
+          "filter": [
+            {
+              "field": "direction",
+              "op": "eq",
+              "value": "negative"
+            }
+          ],
+          "name": "Negative change",
+          "color": "danger",
+          "width": 3
+        },
+        {
+          "type": "vline",
+          "table": "events",
+          "x_field": "timestamp",
+          "name": "Event",
+          "color": "warning",
+          "width": 3
+        }
+      ]
+    }
+  ],
+  "derived_datasets": [
+    {
+      "name": "change_scores",
+      "role": "change_scores",
+      "description": "Per-row change confidence.",
+      "rows": 588,
+      "columns": [
+        {
+          "name": "engine_speed__confidence",
+          "dtype": "float"
+        }
+      ],
+      "saved_dataset_id": null
+    }
+  ],
+  "artifacts": [],
+  "diagnostics": {
+    "warnings": [
+      {
+        "severity": "warning",
+        "code": "constant_feature",
+        "message": "boost_pressure is constant and was skipped.",
+        "column": "boost_pressure"
+      }
+    ],
+    "info": {}
+  },
+  "provenance": {
+    "module": "change_detection",
+    "operation": "tune",
+    "requested_config": {
+      "features": [
+        "engine_speed"
+      ],
+      "objective": "recall"
+    },
+    "config": {
+      "features": [
+        "engine_speed"
+      ],
+      "objective": "recall",
+      "direction": "both",
+      "n_trials": 120
+    },
+    "seed": 42,
+    "data_fingerprint": "sha256:3b1f0c",
+    "dataset_name": "rail_demo",
+    "core_version": "2.0.0",
+    "library_versions": {
+      "numpy": "2.1.3",
+      "pandas": "2.2.3",
+      "optuna": "4.1.0"
+    },
+    "python_version": "3.11.10",
+    "platform": "linux-x86_64",
+    "started_at": "2026-11-29T12:10:01Z",
+    "finished_at": "2026-11-29T12:11:40Z",
+    "duration_seconds": 99.2
+  }
+}

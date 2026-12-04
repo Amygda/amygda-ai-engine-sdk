@@ -1,0 +1,2714 @@
+{
+ "_note": "Snapshot of GET /v1/modules for offline reference and the skill's lint test. The connected server is authoritative: check client.describe(module, operation).",
+ "generated_from": {
+  "api_version": "1.0.0",
+  "core_version": "2.0.0a1"
+ },
+ "modules": {
+  "data_understanding": {
+   "title": "Data Understanding",
+   "lifecycle_stage": "understand",
+   "description": "Checks whether the data is good enough to analyse.",
+   "operations": {
+    "quality_summary": {
+     "title": "Data health check",
+     "description": "Rates the dataset on missing data, outliers, stuck sensors and sampling, describes every feature and equipment, and says which analyses the data is ready for.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "features": null,
+      "iqr_k": 1.5,
+      "missing_good_below_pct": 10.0,
+      "missing_acceptable_below_pct": 20.0,
+      "outlier_good_below_pct": 20.0,
+      "outlier_acceptable_below_pct": 40.0,
+      "outlier_basis": "per_equipment",
+      "trend_window": 25,
+      "ignore_zero_mode": true,
+      "missing_basis": "features",
+      "stuck_min_run_pct": 10.0,
+      "gap_factor": 3.0,
+      "irregular_interval_ratio": 2.0
+     },
+     "summary": [
+      "rows",
+      "columns",
+      "feature_count",
+      "equipment_count",
+      "time_start",
+      "time_end",
+      "median_interval_seconds",
+      "missing_pct",
+      "missing_pct_features",
+      "missing_rating",
+      "outlier_rating",
+      "verdict",
+      "outlier_pct",
+      "rows_dropped_unparsed_timestamp",
+      "duplicates_dropped",
+      "missing_pct_all_columns",
+      "outlier_pct_fleet",
+      "outlier_pct_per_equipment",
+      "sensor_rating",
+      "sampling_rating",
+      "stuck_sensor_count",
+      "not_reporting_count",
+      "stuck_features",
+      "irregular_equipment_count",
+      "batched_equipment_count",
+      "missing_pct_typical_equipment",
+      "equipment_missing_above_threshold",
+      "outlier_equipment_skipped",
+      "constant_features",
+      "recommended_features",
+      "recommended_count",
+      "modules_ready",
+      "modules_blocked"
+     ],
+     "tables": {
+      "column_summary": [
+       "column",
+       "dtype",
+       "role",
+       "non_null",
+       "missing_pct",
+       "distinct",
+       "min",
+       "max",
+       "mean",
+       "std",
+       "outlier_pct",
+       "is_constant"
+      ],
+      "equipment_summary": [
+       "equipment_id",
+       "rows",
+       "time_start",
+       "time_end",
+       "median_interval_seconds",
+       "missing_pct",
+       "p95_interval_seconds",
+       "interval_ratio",
+       "gaps",
+       "largest_gap_seconds",
+       "sampling_regular",
+       "batches",
+       "sampling"
+      ],
+      "stuck_sensors": [
+       "equipment_id",
+       "feature",
+       "issue",
+       "run_rows",
+       "run_pct",
+       "run_start",
+       "run_end",
+       "value",
+       "equipment_iqr",
+       "fleet_iqr"
+      ],
+      "fitness": [
+       "module",
+       "title",
+       "status",
+       "reasons"
+      ]
+     },
+     "charts": [
+      "missing_by_column",
+      "outliers_by_feature",
+      "equipment_overview",
+      "stuck_sensors",
+      "fitness"
+     ],
+     "derived": []
+    },
+    "missing_data": {
+     "title": "Missing data",
+     "description": "Shows which features are missing for which equipment and how availability changes over time, by feature or by equipment.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "max_time_buckets": 40,
+      "missing_threshold_pct": 10.0,
+      "features": null,
+      "rounding_decimals": 0,
+      "equipment_ids": null
+     },
+     "summary": [
+      "bucket_size",
+      "bucket_count",
+      "flagged_pairs",
+      "flagged_columns",
+      "worst_column",
+      "worst_missing_pct"
+     ],
+     "tables": {
+      "missing_by_equipment": [
+       "equipment_id",
+       "column",
+       "missing_pct",
+       "missing_pct_rounded",
+       "exceeds_threshold"
+      ],
+      "availability": [
+       "feature",
+       "equipment_id",
+       "bucket_start",
+       "rows",
+       "available_pct"
+      ]
+     },
+     "charts": [
+      "missing_summary",
+      "availability_heatmap",
+      "availability_by_equipment"
+     ],
+     "derived": []
+    },
+    "outliers": {
+     "title": "Outliers",
+     "description": "Finds, per equipment, the features with readings outside the Tukey fences and shows them over time.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "iqr_k": 1.5,
+      "min_outlier_pct": 20.0,
+      "equipment_ids": null,
+      "min_points": 10,
+      "features": null,
+      "detail_features": null
+     },
+     "summary": [
+      "equipment_analysed",
+      "features_analysed",
+      "pairs_with_outliers",
+      "pairs_meeting_minimum",
+      "worst_feature",
+      "worst_equipment_id",
+      "worst_outlier_pct",
+      "detail_features"
+     ],
+     "tables": {
+      "outliers_by_equipment": [
+       "equipment_id",
+       "feature",
+       "outlier_pct",
+       "outlier_count",
+       "valid_count",
+       "lower_bound",
+       "upper_bound",
+       "bucket",
+       "meets_minimum"
+      ],
+      "outlier_stats": [
+       "feature",
+       "equipment_id",
+       "outlier_pct",
+       "valid_points",
+       "total_points",
+       "coverage_pct",
+       "data_quality",
+       "mean",
+       "median",
+       "outlier_min",
+       "outlier_max",
+       "lower_bound",
+       "upper_bound"
+      ],
+      "outlier_series": [
+       "feature",
+       "equipment_id",
+       "timestamp",
+       "value",
+       "is_outlier"
+      ]
+     },
+     "charts": [
+      "outlier_heatmap",
+      "outlier_buckets",
+      "outlier_series",
+      "outlier_stats"
+     ],
+     "derived": []
+    },
+    "profile": {
+     "title": "Feature profiler",
+     "description": "Profiles every feature: counts, distinct values, moments, quantiles, histograms, correlations and alerts.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "engine": "native",
+      "histogram_bins": 20,
+      "columns": null,
+      "correlation_threshold": 0.9,
+      "html_report": false,
+      "max_rows": null
+     },
+     "summary": [
+      "engine",
+      "columns_profiled",
+      "rows_profiled",
+      "alerts_count",
+      "numeric_columns",
+      "categorical_columns",
+      "constant_columns",
+      "html_report"
+     ],
+     "tables": {
+      "column_profile": [
+       "column",
+       "kind",
+       "count",
+       "missing_pct",
+       "distinct",
+       "distinct_pct",
+       "zeros_pct",
+       "mean",
+       "std",
+       "min",
+       "p5",
+       "p25",
+       "p50",
+       "p75",
+       "p95",
+       "max",
+       "skewness",
+       "kurtosis",
+       "top_value",
+       "top_freq"
+      ],
+      "alerts": [
+       "column",
+       "alert",
+       "detail",
+       "value"
+      ],
+      "correlations": [
+       "feature_x",
+       "feature_y",
+       "pearson"
+      ],
+      "histograms": [
+       "column",
+       "bin_left",
+       "bin_right",
+       "count"
+      ]
+     },
+     "charts": [
+      "column_profile",
+      "alerts",
+      "histograms",
+      "correlation_heatmap"
+     ],
+     "derived": []
+    }
+   }
+  },
+  "change_detection": {
+   "title": "Change Detection",
+   "lifecycle_stage": "detect",
+   "description": "Finds when a signal starts behaving differently, per equipment, and checks whether those changes line up with known events.",
+   "operations": {
+    "tune": {
+     "title": "Tune detection",
+     "description": "Searches the EWMA settings of each chosen feature, against the linked events or towards a wanted number of changes, and applies the best ones.",
+     "typical_runtime": "minutes",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 30,
+     "config": {
+      "features": null,
+      "min_days_to_event": 10.0,
+      "min_positive_changes": 1,
+      "n_trials": 120,
+      "objective": "auto",
+      "reset_after_gap_days": null,
+      "direction": "both",
+      "max_lead_days": null,
+      "max_positive_changes": 5,
+      "pre_n": 14,
+      "min_negative_changes": 1,
+      "reset_after_events": false,
+      "max_negative_changes": 5,
+      "min_changes": 0
+     },
+     "summary": [
+      "features_tuned",
+      "features",
+      "objective",
+      "direction",
+      "events_used",
+      "n_trials",
+      "total_changes",
+      "positive_changes",
+      "negative_changes",
+      "best_score",
+      "equipment_count",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days",
+      "holdout_recall_pct",
+      "holdout_precision_pct",
+      "holdout_f1_pct",
+      "holdout_parameter_changes",
+      "holdout_folds"
+     ],
+     "tables": {
+      "parameters": [
+       "feature",
+       "pre_n",
+       "forget_factor",
+       "weight",
+       "threshold",
+       "mag_limit",
+       "direction",
+       "tuning_method",
+       "best_score",
+       "positive_changes",
+       "negative_changes"
+      ],
+      "changes": [
+       "change_id",
+       "feature",
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_confidence",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
+      ],
+      "series": [
+       "feature",
+       "equipment_id",
+       "timestamp",
+       "value",
+       "ewma_mean",
+       "confidence"
+      ],
+      "events": [
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "event_id"
+      ],
+      "events_evaluated": [
+       "feature",
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_change_id",
+       "excluded_reason"
+      ],
+      "performance_by_equipment": [
+       "feature",
+       "equipment_id",
+       "months",
+       "changes",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
+      ],
+      "holdout_folds": [
+       "feature",
+       "event_id",
+       "trial",
+       "forget_factor",
+       "weight",
+       "detected",
+       "lead_time_days",
+       "false_positives",
+       "parameters_changed"
+      ],
+      "trials": [
+       "feature",
+       "trial",
+       "forget_factor",
+       "weight",
+       "score"
+      ]
+     },
+     "charts": [
+      "ewma_series",
+      "confidence_series",
+      "parameters",
+      "changes",
+      "tuning_history"
+     ],
+     "derived": [
+      "change_scores"
+     ]
+    },
+    "detect": {
+     "title": "Detect changes",
+     "description": "Applies given EWMA settings to each feature and lists the changes; no search.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 30,
+     "config": {
+      "ewma": null,
+      "min_days_to_event": 10.0,
+      "reset_after_gap_days": null,
+      "direction": "both",
+      "max_lead_days": null,
+      "reset_after_events": false
+     },
+     "summary": [
+      "features",
+      "direction",
+      "total_changes",
+      "positive_changes",
+      "negative_changes",
+      "equipment_count",
+      "events_used",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days"
+     ],
+     "tables": {
+      "parameters": [
+       "feature",
+       "pre_n",
+       "forget_factor",
+       "weight",
+       "threshold",
+       "mag_limit",
+       "direction",
+       "tuning_method",
+       "best_score",
+       "positive_changes",
+       "negative_changes"
+      ],
+      "changes": [
+       "change_id",
+       "feature",
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_confidence",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
+      ],
+      "series": [
+       "feature",
+       "equipment_id",
+       "timestamp",
+       "value",
+       "ewma_mean",
+       "confidence"
+      ],
+      "events": [
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "event_id"
+      ],
+      "events_evaluated": [
+       "feature",
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_change_id",
+       "excluded_reason"
+      ],
+      "performance_by_equipment": [
+       "feature",
+       "equipment_id",
+       "months",
+       "changes",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
+      ]
+     },
+     "charts": [
+      "ewma_series",
+      "confidence_series",
+      "parameters",
+      "changes"
+     ],
+     "derived": [
+      "change_scores"
+     ]
+    },
+    "generate_alerts": {
+     "title": "Generate alerts",
+     "description": "Combines the confidence scores of the chosen features into one score, raises an alert where it stays above a threshold, and scores the alerts against events.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 30,
+     "config": {
+      "features": null,
+      "max_lead_days": null,
+      "min_days_to_event": 10.0,
+      "objective": "auto",
+      "reset_after_gap_days": null,
+      "evaluation_window": 1,
+      "ewma": null,
+      "min_alerts": 5,
+      "reset_after_events": false,
+      "direction": "both",
+      "max_alerts": 20,
+      "n_trials": 50,
+      "prediction_threshold": null,
+      "counter_threshold": null
+     },
+     "summary": [
+      "features",
+      "direction",
+      "objective",
+      "events_used",
+      "prediction_threshold",
+      "counter_threshold",
+      "alerts_total",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days",
+      "best_score",
+      "holdout_recall_pct",
+      "holdout_precision_pct",
+      "holdout_f1_pct",
+      "holdout_parameter_changes",
+      "holdout_folds"
+     ],
+     "tables": {
+      "alerts": [
+       "alert_id",
+       "equipment_id",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_score",
+       "dominant_direction",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
+      ],
+      "events_evaluated": [
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_alert_id",
+       "excluded_reason"
+      ],
+      "detections": [
+       "equipment_id",
+       "timestamp",
+       "logged",
+       "classification",
+       "lead_time_days"
+      ],
+      "confusion": [
+       "actual",
+       "predicted",
+       "count"
+      ],
+      "score_series": [
+       "equipment_id",
+       "timestamp",
+       "score",
+       "alert_id"
+      ],
+      "score_contributions": [
+       "equipment_id",
+       "timestamp",
+       "feature",
+       "contribution",
+       "value"
+      ],
+      "confidence_by_equipment": [
+       "equipment_id",
+       "feature",
+       "mean_confidence",
+       "max_confidence",
+       "min_confidence",
+       "sum_confidence",
+       "abs_mean_confidence"
+      ],
+      "trials": [
+       "trial",
+       "prediction_threshold",
+       "counter_threshold",
+       "score"
+      ],
+      "performance_by_equipment": [
+       "equipment_id",
+       "months",
+       "alerts",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
+      ],
+      "holdout_folds": [
+       "event_id",
+       "trial",
+       "prediction_threshold",
+       "counter_threshold",
+       "detected",
+       "lead_time_days",
+       "false_positives",
+       "parameters_changed"
+      ]
+     },
+     "charts": [
+      "alerts_timeline",
+      "confidence_by_equipment",
+      "alert_contributions",
+      "confusion",
+      "detections",
+      "alerts"
+     ],
+     "derived": []
+    },
+    "cluster_change_types": {
+     "title": "Cluster change types",
+     "description": "Groups the detected changes of one feature by the shape of the signal around them and lets you name the groups.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 30,
+     "config": {
+      "feature": null,
+      "window_before": 20,
+      "ewma": null,
+      "window_after": 20,
+      "direction": "both",
+      "n_clusters": null,
+      "tags": {}
+     },
+     "summary": [
+      "feature",
+      "n_changes",
+      "n_clusters",
+      "n_clusters_automatic",
+      "silhouette_avg",
+      "tagged_clusters"
+     ],
+     "tables": {
+      "change_clusters": [
+       "change_id",
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "cluster",
+       "change_type",
+       "silhouette"
+      ],
+      "cluster_members": [
+       "cluster",
+       "change_id",
+       "step",
+       "value_normalised"
+      ],
+      "cluster_centres": [
+       "cluster",
+       "step",
+       "value_normalised"
+      ],
+      "silhouette_by_k": [
+       "n_clusters",
+       "silhouette_avg"
+      ],
+      "cluster_summary": [
+       "cluster",
+       "n_changes",
+       "positive_changes",
+       "negative_changes",
+       "mean_silhouette",
+       "change_type"
+      ]
+     },
+     "charts": [
+      "cluster_shapes",
+      "silhouette_by_k",
+      "silhouette_samples",
+      "cluster_summary"
+     ],
+     "derived": []
+    }
+   }
+  },
+  "state_mapping": {
+   "title": "Equipment State Mapping",
+   "lifecycle_stage": "map_states",
+   "description": "Finds the distinct operating states of a fleet by laying its readings out on a map (UMAP) and grouping the map into states (HDBSCAN).",
+   "operations": {
+    "optimise": {
+     "title": "Find optimal state map",
+     "description": "Searches UMAP settings (neighbourhood size, point spread, distance metric) for the best-scoring state map, then groups it into states.",
+     "typical_runtime": "minutes",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 10,
+     "config": {
+      "features": null,
+      "max_rows": 200,
+      "min_cluster_size": 5,
+      "min_rows_per_equipment": 10,
+      "n_trials": 20,
+      "equipment_ids": null,
+      "sampling_method": "even",
+      "stability_runs": 0,
+      "metrics": [
+       "euclidean",
+       "manhattan",
+       "cosine",
+       "mahalanobis",
+       "canberra",
+       "correlation"
+      ],
+      "n_neighbors_max": 100,
+      "n_components": 2,
+      "min_samples": null,
+      "cluster_selection_method": "auto",
+      "scaling": "standard"
+     },
+     "summary": [
+      "rows_available",
+      "rows_sampled",
+      "equipment_count",
+      "features_used",
+      "features_dropped",
+      "n_neighbors",
+      "min_dist",
+      "metric",
+      "n_components",
+      "min_cluster_size",
+      "cluster_structure",
+      "n_clusters",
+      "noise_points",
+      "noise_pct",
+      "score",
+      "trustworthiness",
+      "distance_correlation",
+      "silhouette",
+      "hdbscan_validity",
+      "rows_labelled",
+      "noise_pct_all_rows",
+      "state_changes",
+      "scaling",
+      "assignment_agreement_pct",
+      "stability_runs",
+      "stability_ari_mean",
+      "stability_ari_min",
+      "stability_min_jaccard",
+      "n_trials",
+      "trials_failed",
+      "best_trial",
+      "search_objective"
+     ],
+     "tables": {
+      "embedding": [
+       "row_id",
+       "equipment_id",
+       "timestamp",
+       "umap_1",
+       "umap_2",
+       "umap_3",
+       "cluster"
+      ],
+      "clusters": [
+       "cluster",
+       "size",
+       "share_pct",
+       "equipment_count",
+       "time_start",
+       "time_end",
+       "centroid_1",
+       "centroid_2",
+       "rows_all",
+       "share_all_pct",
+       "mean_membership_probability",
+       "stability_jaccard"
+      ],
+      "quality": [
+       "metric",
+       "value"
+      ],
+      "sampling": [
+       "equipment_id",
+       "rows_available",
+       "rows_sampled"
+      ],
+      "state_timeline": [
+       "equipment_id",
+       "segment",
+       "cluster",
+       "start_time",
+       "end_time",
+       "rows",
+       "duration_seconds",
+       "after_gap"
+      ],
+      "state_dwell": [
+       "cluster",
+       "segments",
+       "rows",
+       "total_seconds",
+       "time_share_pct",
+       "mean_dwell_seconds",
+       "median_dwell_seconds",
+       "max_dwell_seconds"
+      ],
+      "state_transitions": [
+       "from_cluster",
+       "to_cluster",
+       "count",
+       "share_pct"
+      ],
+      "time_in_state": [
+       "equipment_id",
+       "cluster",
+       "rows",
+       "duration_seconds",
+       "share_pct"
+      ],
+      "trials": [
+       "trial",
+       "n_neighbors",
+       "min_dist",
+       "metric",
+       "score",
+       "failed",
+       "objective",
+       "n_clusters",
+       "noise_pct",
+       "validity"
+      ]
+     },
+     "charts": [
+      "state_map",
+      "state_map_3d",
+      "cluster_sizes",
+      "states_over_time",
+      "quality",
+      "time_in_state",
+      "state_transitions",
+      "state_dwell",
+      "tuning_history"
+     ],
+     "derived": [
+      "state_labels"
+     ]
+    },
+    "embed_and_cluster": {
+     "title": "Embed with chosen settings",
+     "description": "Builds the state map with the UMAP settings you choose, scores it and groups it into states.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 10,
+     "config": {
+      "features": null,
+      "max_rows": 200,
+      "min_cluster_size": 5,
+      "min_rows_per_equipment": 10,
+      "n_neighbors": 15,
+      "equipment_ids": null,
+      "find_state_size": false,
+      "min_dist": 0.1,
+      "sampling_method": "even",
+      "metric": "euclidean",
+      "n_components": 2,
+      "stability_runs": 0,
+      "min_samples": null,
+      "cluster_selection_method": "auto",
+      "scaling": "standard"
+     },
+     "summary": [
+      "rows_available",
+      "rows_sampled",
+      "equipment_count",
+      "features_used",
+      "features_dropped",
+      "n_neighbors",
+      "min_dist",
+      "metric",
+      "n_components",
+      "min_cluster_size",
+      "cluster_structure",
+      "n_clusters",
+      "noise_points",
+      "noise_pct",
+      "score",
+      "trustworthiness",
+      "distance_correlation",
+      "silhouette",
+      "hdbscan_validity",
+      "rows_labelled",
+      "noise_pct_all_rows",
+      "state_changes",
+      "scaling",
+      "assignment_agreement_pct",
+      "stability_runs",
+      "stability_ari_mean",
+      "stability_ari_min",
+      "stability_min_jaccard"
+     ],
+     "tables": {
+      "embedding": [
+       "row_id",
+       "equipment_id",
+       "timestamp",
+       "umap_1",
+       "umap_2",
+       "umap_3",
+       "cluster"
+      ],
+      "clusters": [
+       "cluster",
+       "size",
+       "share_pct",
+       "equipment_count",
+       "time_start",
+       "time_end",
+       "centroid_1",
+       "centroid_2",
+       "rows_all",
+       "share_all_pct",
+       "mean_membership_probability",
+       "stability_jaccard"
+      ],
+      "quality": [
+       "metric",
+       "value"
+      ],
+      "sampling": [
+       "equipment_id",
+       "rows_available",
+       "rows_sampled"
+      ],
+      "state_timeline": [
+       "equipment_id",
+       "segment",
+       "cluster",
+       "start_time",
+       "end_time",
+       "rows",
+       "duration_seconds",
+       "after_gap"
+      ],
+      "state_dwell": [
+       "cluster",
+       "segments",
+       "rows",
+       "total_seconds",
+       "time_share_pct",
+       "mean_dwell_seconds",
+       "median_dwell_seconds",
+       "max_dwell_seconds"
+      ],
+      "state_transitions": [
+       "from_cluster",
+       "to_cluster",
+       "count",
+       "share_pct"
+      ],
+      "time_in_state": [
+       "equipment_id",
+       "cluster",
+       "rows",
+       "duration_seconds",
+       "share_pct"
+      ]
+     },
+     "charts": [
+      "state_map",
+      "state_map_3d",
+      "cluster_sizes",
+      "states_over_time",
+      "quality",
+      "time_in_state",
+      "state_transitions",
+      "state_dwell"
+     ],
+     "derived": [
+      "state_labels"
+     ]
+    },
+    "recluster": {
+     "title": "Re-cluster an existing map",
+     "description": "Groups an existing state map into states again, without recomputing the map.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": "state_labels",
+     "requires_columns": [
+      "umap_1",
+      "umap_2"
+     ],
+     "extra_inputs": [],
+     "min_rows": 10,
+     "config": {
+      "embedding_columns": null,
+      "min_cluster_size": 5,
+      "min_samples": null,
+      "cluster_selection_method": "auto",
+      "find_state_size": false
+     },
+     "summary": [
+      "rows_available",
+      "rows_sampled",
+      "equipment_count",
+      "features_used",
+      "features_dropped",
+      "n_neighbors",
+      "min_dist",
+      "metric",
+      "n_components",
+      "min_cluster_size",
+      "cluster_structure",
+      "n_clusters",
+      "noise_points",
+      "noise_pct",
+      "score",
+      "trustworthiness",
+      "distance_correlation",
+      "silhouette",
+      "hdbscan_validity",
+      "rows_labelled",
+      "noise_pct_all_rows",
+      "state_changes"
+     ],
+     "tables": {
+      "embedding": [
+       "row_id",
+       "equipment_id",
+       "timestamp",
+       "umap_1",
+       "umap_2",
+       "umap_3",
+       "cluster"
+      ],
+      "clusters": [
+       "cluster",
+       "size",
+       "share_pct",
+       "equipment_count",
+       "time_start",
+       "time_end",
+       "centroid_1",
+       "centroid_2",
+       "rows_all",
+       "share_all_pct",
+       "mean_membership_probability",
+       "stability_jaccard"
+      ],
+      "quality": [
+       "metric",
+       "value"
+      ],
+      "sampling": [
+       "equipment_id",
+       "rows_available",
+       "rows_sampled"
+      ],
+      "state_timeline": [
+       "equipment_id",
+       "segment",
+       "cluster",
+       "start_time",
+       "end_time",
+       "rows",
+       "duration_seconds",
+       "after_gap"
+      ],
+      "state_dwell": [
+       "cluster",
+       "segments",
+       "rows",
+       "total_seconds",
+       "time_share_pct",
+       "mean_dwell_seconds",
+       "median_dwell_seconds",
+       "max_dwell_seconds"
+      ],
+      "state_transitions": [
+       "from_cluster",
+       "to_cluster",
+       "count",
+       "share_pct"
+      ],
+      "time_in_state": [
+       "equipment_id",
+       "cluster",
+       "rows",
+       "duration_seconds",
+       "share_pct"
+      ]
+     },
+     "charts": [
+      "state_map",
+      "cluster_sizes",
+      "states_over_time",
+      "time_in_state",
+      "state_transitions",
+      "state_dwell"
+     ],
+     "derived": [
+      "state_labels"
+     ]
+    }
+   }
+  },
+  "explainability": {
+   "title": "State Explainability",
+   "lifecycle_stage": "explain",
+   "description": "What makes each operating state different.",
+   "operations": {
+    "cluster_overview": {
+     "title": "State overview",
+     "description": "The states in the 2-D embedding, their sizes and how each feature sits in them.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": "state_labels",
+     "requires_columns": [
+      "cluster",
+      "umap_1",
+      "umap_2"
+     ],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "boundary_min_points": 5,
+      "cluster_column": null,
+      "boundary_max_radius": 3.0,
+      "features": null,
+      "boundary_min_density": 0.2,
+      "embedding_columns": null,
+      "color_options": null
+     },
+     "summary": [
+      "rows",
+      "n_clusters",
+      "noise_points",
+      "noise_pct",
+      "largest_cluster",
+      "largest_cluster_share_pct",
+      "equipment_count"
+     ],
+     "tables": {
+      "points": [
+       "row_id",
+       "equipment_id",
+       "timestamp",
+       "x",
+       "y",
+       "cluster"
+      ],
+      "clusters": [
+       "cluster",
+       "size",
+       "share_pct",
+       "equipment_count",
+       "centre_x",
+       "centre_y",
+       "radius",
+       "density",
+       "draw_boundary",
+       "label_y",
+       "label"
+      ],
+      "cluster_feature_means": [
+       "cluster",
+       "feature",
+       "mean",
+       "std",
+       "overall_mean",
+       "difference",
+       "z_difference"
+      ],
+      "state_descriptions": [
+       "cluster",
+       "label",
+       "share_pct",
+       "description",
+       "top_features"
+      ]
+     },
+     "charts": [
+      "pattern_explorer",
+      "cluster_sizes",
+      "cluster_profile",
+      "state_descriptions"
+     ],
+     "derived": []
+    },
+    "feature_impact": {
+     "title": "Feature impact",
+     "description": "Which features tell each state from the rest, from a model explained with SHAP.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": "state_labels",
+     "requires_columns": [
+      "cluster"
+     ],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "cluster_column": null,
+      "n_estimators": 100,
+      "features": null,
+      "max_rows": null,
+      "clusters": null,
+      "holdout_folds": 5,
+      "min_holdout_accuracy": 0.7,
+      "min_importance_ratio": 0.01
+     },
+     "summary": [
+      "clusters_analysed",
+      "features_used",
+      "rows_used",
+      "top_feature_overall",
+      "surrogate_min_accuracy",
+      "surrogate_min_training_accuracy",
+      "unreliable_states"
+     ],
+     "tables": {
+      "importance": [
+       "cluster",
+       "feature",
+       "importance",
+       "correlation",
+       "impact",
+       "rank",
+       "significant",
+       "importance_share"
+      ],
+      "cluster_stats": [
+       "cluster",
+       "feature",
+       "cluster_mean",
+       "other_mean",
+       "difference",
+       "cluster_std",
+       "other_std"
+      ],
+      "model_quality": [
+       "cluster",
+       "rows_in_cluster",
+       "rows_other",
+       "training_accuracy",
+       "holdout_balanced_accuracy",
+       "reliable",
+       "description"
+      ]
+     },
+     "charts": [
+      "feature_importance",
+      "importance_matrix",
+      "importance_table",
+      "cluster_stats",
+      "model_quality"
+     ],
+     "derived": []
+    },
+    "cluster_correlations": {
+     "title": "Correlations within states",
+     "description": "How the features move together inside each state, and which form groups.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": "state_labels",
+     "requires_columns": [
+      "cluster"
+     ],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "cluster_column": null,
+      "method": "pearson",
+      "features": null,
+      "min_pair_rows": 10,
+      "clusters": null,
+      "significance_level": 0.05,
+      "correlation_threshold": 0.75
+     },
+     "summary": [
+      "clusters_analysed",
+      "features_used",
+      "correlation_threshold",
+      "strongest_pair",
+      "strongest_correlation",
+      "groups_total",
+      "significant_differences"
+     ],
+     "tables": {
+      "correlations": [
+       "cluster",
+       "feature_x",
+       "feature_y",
+       "correlation",
+       "n_rows"
+      ],
+      "feature_groups": [
+       "cluster",
+       "feature",
+       "group"
+      ],
+      "correlation_differences": [
+       "cluster_a",
+       "cluster_b",
+       "feature_x",
+       "feature_y",
+       "correlation_a",
+       "correlation_b",
+       "difference",
+       "n_a",
+       "n_b",
+       "z_statistic",
+       "p_value",
+       "q_value",
+       "significant"
+      ]
+     },
+     "charts": [
+      "correlation_heatmap",
+      "feature_groups",
+      "correlation_differences"
+     ],
+     "derived": []
+    },
+    "distributions": {
+     "title": "Distributions across states",
+     "description": "Box plots of the chosen features, one box per state.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": "state_labels",
+     "requires_columns": [
+      "cluster"
+     ],
+     "extra_inputs": [],
+     "min_rows": 1,
+     "config": {
+      "cluster_column": null,
+      "whisker_k": 1.5,
+      "features": null,
+      "max_outliers_per_box": 200,
+      "include_noise": true
+     },
+     "summary": [
+      "features",
+      "clusters",
+      "rows"
+     ],
+     "tables": {
+      "box_stats": [
+       "feature",
+       "cluster",
+       "count",
+       "mean",
+       "std",
+       "min",
+       "q1",
+       "median",
+       "q3",
+       "max",
+       "lower_whisker",
+       "upper_whisker",
+       "outlier_count"
+      ],
+      "box_outliers": [
+       "feature",
+       "cluster",
+       "value"
+      ]
+     },
+     "charts": [
+      "distributions",
+      "box_stats"
+     ],
+     "derived": []
+    }
+   }
+  },
+  "feature_intelligence": {
+   "title": "Feature Intelligence",
+   "lifecycle_stage": "features",
+   "description": "Finds sensors that carry the same information and helps you keep one of each group.",
+   "operations": {
+    "group_features": {
+     "title": "Group related features",
+     "description": "Finds groups of features that carry the same information and recommends one feature to keep from each group.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "features": null,
+      "method": "pearson",
+      "min_periods": 30,
+      "similarity_threshold": 0.75,
+      "scope": "within_equipment"
+     },
+     "summary": [
+      "features_analysed",
+      "features_excluded",
+      "incomplete_pairs",
+      "similarity_threshold",
+      "max_abs_correlation",
+      "groups",
+      "features_grouped",
+      "features_ungrouped",
+      "cutoff",
+      "recommended_features",
+      "recommended_count",
+      "scope",
+      "min_periods",
+      "sparse_pairs",
+      "loosely_linked_groups"
+     ],
+     "tables": {
+      "feature_groups": [
+       "feature",
+       "group",
+       "grouped",
+       "similarity_score",
+       "recommended",
+       "group_size"
+      ],
+      "correlations": [
+       "feature_x",
+       "feature_y",
+       "correlation",
+       "abs_correlation"
+      ],
+      "group_summary": [
+       "group",
+       "size",
+       "features",
+       "recommended_feature",
+       "mean_abs_correlation",
+       "min_abs_correlation",
+       "loosely_linked"
+      ],
+      "dendrogram_segments": [
+       "link_id",
+       "point_order",
+       "position",
+       "distance",
+       "group"
+      ],
+      "dendrogram_leaves": [
+       "position",
+       "label",
+       "group"
+      ],
+      "sparse_pairs": [
+       "feature_x",
+       "feature_y",
+       "n"
+      ],
+      "group_points": [
+       "group",
+       "row_id",
+       "equipment_id"
+      ]
+     },
+     "charts": [
+      "dendrogram",
+      "correlation_heatmap",
+      "group_pairs",
+      "feature_groups",
+      "group_summary"
+     ],
+     "derived": []
+    },
+    "pairwise_relationships": {
+     "title": "Pairwise relationships",
+     "description": "Scatter plots, correlations and histograms of a handful of features, to check how they relate.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "features": null,
+      "method": "pearson",
+      "max_points": 2000,
+      "min_periods": 30,
+      "histogram_bins": 10,
+      "scope": "within_equipment"
+     },
+     "summary": [
+      "features",
+      "rows",
+      "rows_drawn",
+      "strongest_pair",
+      "strongest_correlation",
+      "scope",
+      "sparse_pairs"
+     ],
+     "tables": {
+      "pair_correlations": [
+       "feature_x",
+       "feature_y",
+       "correlation",
+       "n"
+      ],
+      "pair_points": [
+       "row_id",
+       "equipment_id"
+      ],
+      "histograms": [
+       "feature",
+       "bin_left",
+       "bin_right",
+       "count"
+      ],
+      "feature_ranges": [
+       "feature",
+       "min",
+       "max",
+       "mean",
+       "std"
+      ],
+      "sparse_pairs": [
+       "feature_x",
+       "feature_y",
+       "n"
+      ]
+     },
+     "charts": [
+      "pair_grid",
+      "pair_correlations",
+      "histograms"
+     ],
+     "derived": []
+    },
+    "select_features": {
+     "title": "Build reduced dataset",
+     "description": "Keeps the chosen features (by default one per group plus every ungrouped feature) and returns the reduced dataset.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "features": null,
+      "min_periods": 30,
+      "similarity_threshold": 0.75,
+      "scope": "within_equipment",
+      "context_columns": null
+     },
+     "summary": [
+      "features_selected",
+      "features_dropped",
+      "context_columns",
+      "rows",
+      "columns"
+     ],
+     "tables": {
+      "selection": [
+       "feature",
+       "selected",
+       "group",
+       "similarity_score",
+       "recommended",
+       "reason"
+      ]
+     },
+     "charts": [
+      "selection"
+     ],
+     "derived": [
+      "selected_features"
+     ]
+    }
+   }
+  },
+  "trendability": {
+   "title": "Feature Trendability",
+   "lifecycle_stage": "trend",
+   "description": "Finds the sensors that trend consistently as an asset approaches an event.",
+   "operations": {
+    "label_cycles": {
+     "title": "Label cycles to event",
+     "description": "Counts every row's distance to each event of its equipment and cuts the data into run-ups to events and normal windows.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "required",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 2,
+     "config": {
+      "cycle_unit": null,
+      "min_segment_rows": 10,
+      "bound_by_adjacent_events": true,
+      "timeframe_value": null,
+      "resample": "auto",
+      "timeframe_unit": null,
+      "gap_value": null,
+      "gap_unit": null
+     },
+     "summary": [
+      "events_total",
+      "events_used",
+      "events_skipped",
+      "segments_total",
+      "event_segments",
+      "event_segments_valid",
+      "normal_segments",
+      "rows_in",
+      "rows_labelled",
+      "rows_dropped_gap",
+      "cycle_unit",
+      "timeframe_cycles",
+      "timeframe_days",
+      "gap_days",
+      "detected_frequency",
+      "median_interval_seconds",
+      "resampled",
+      "resample_frequency"
+     ],
+     "tables": {
+      "segments": [
+       "segment_id",
+       "event_id",
+       "source_equipment_id",
+       "data_type",
+       "event_time",
+       "rows",
+       "rows_dropped_gap",
+       "min_cycle",
+       "max_cycle",
+       "gaps",
+       "meeting_data_requirement"
+      ],
+      "events_used": [
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "used",
+       "reason",
+       "previous_event_time",
+       "next_event_time"
+      ]
+     },
+     "charts": [
+      "segments",
+      "segment_rows",
+      "events_used"
+     ],
+     "derived": [
+      "cycles"
+     ]
+    },
+    "rank_features": {
+     "title": "Rank features by trendability",
+     "description": "Scores how consistently each feature moves as the equipment approaches an event and ranks the features by it.",
+     "typical_runtime": "minutes",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "cycle_column": null,
+      "min_units": 3,
+      "features": null,
+      "unit_weighting": "rows",
+      "min_contrast": 0.2,
+      "segments": "event_valid",
+      "method": "pearson",
+      "min_cycle": 0,
+      "cutoff_divisor": null,
+      "threshold": null,
+      "min_sign_consistency": 0.7,
+      "rank_by": "contrast",
+      "chart_features": null,
+      "chart_ids": null
+     },
+     "summary": [
+      "cycle_column",
+      "method",
+      "segments",
+      "units_total",
+      "units_used",
+      "features_scored",
+      "max_cycle",
+      "cutoffs",
+      "threshold",
+      "trending_count",
+      "trending_features",
+      "trending_up",
+      "trending_down",
+      "top_feature",
+      "top_score",
+      "ranked_by",
+      "unit_weighting",
+      "min_sign_consistency",
+      "baseline_units",
+      "inconsistent_count",
+      "low_contrast_count",
+      "too_few_units"
+     ],
+     "tables": {
+      "scores": [
+       "feature",
+       "score",
+       "abs_score",
+       "direction",
+       "trending",
+       "units",
+       "score_min",
+       "score_max",
+       "min_max_avg_abs",
+       "max_abs",
+       "rank",
+       "status",
+       "sign_consistency",
+       "sign_test_p",
+       "baseline_score",
+       "baseline_units",
+       "contrast"
+      ],
+      "scores_by_unit": [
+       "feature",
+       "unit_id",
+       "score",
+       "score_min",
+       "score_max",
+       "cutoffs_used",
+       "rows"
+      ],
+      "scores_by_cutoff": [
+       "feature",
+       "unit_id",
+       "cutoff",
+       "correlation"
+      ],
+      "units": [
+       "unit_id",
+       "source_equipment_id",
+       "data_type",
+       "meeting_data_requirement",
+       "rows",
+       "min_cycle",
+       "max_cycle",
+       "trending_features_with_data",
+       "mean_abs_score",
+       "order"
+      ],
+      "raw_series": [
+       "feature",
+       "unit_id",
+       "cycle",
+       "value"
+      ],
+      "baseline_by_unit": [
+       "feature",
+       "unit_id",
+       "score",
+       "score_min",
+       "score_max",
+       "cutoffs_used",
+       "rows"
+      ]
+     },
+     "charts": [
+      "trendability_scores",
+      "score_by_cutoff",
+      "score_by_unit",
+      "raw_series",
+      "unit_comparison",
+      "scores"
+     ],
+     "derived": [
+      "trending_features"
+     ]
+    }
+   }
+  },
+  "pattern_search": {
+   "title": "Pattern Search",
+   "lifecycle_stage": "search",
+   "description": "Query by example: has this behaviour happened before, and where? Returns the windows most similar to a chosen time window.",
+   "operations": {
+    "search": {
+     "title": "Find similar windows",
+     "description": "Given a time window on one equipment, find the most similar windows of the same length across the fleet's history.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "min_score_pct": 0.0,
+      "query_equipment_id": null,
+      "max_interpolation_gap": 3,
+      "query_start": null,
+      "max_window_missing_frac": 0.2,
+      "query_end": null,
+      "dtw_row_threshold": 2880,
+      "features": null,
+      "top_k": 5,
+      "min_correlation": 0.5,
+      "horizon": null,
+      "similarity_method": "auto",
+      "normalise": true,
+      "search_start": null,
+      "search_end": null,
+      "equipment_ids": null,
+      "exclude_query_window": true
+     },
+     "summary": [
+      "query_equipment_id",
+      "query_start",
+      "query_end",
+      "window_length",
+      "sampling_interval_seconds",
+      "method_used",
+      "features",
+      "equipment_searched",
+      "equipment_skipped",
+      "rows_searched",
+      "candidates_scored",
+      "matches_found",
+      "best_score_pct",
+      "best_equipment_id",
+      "best_start_time",
+      "best_correlation",
+      "horizon"
+     ],
+     "tables": {
+      "matches": [
+       "match_rank",
+       "equipment_id",
+       "start_time",
+       "end_time",
+       "distance",
+       "score_pct",
+       "method",
+       "missing_frac",
+       "is_query_equipment",
+       "correlation",
+       "percentile_vs_all_windows",
+       "rows_after",
+       "seconds_to_next_event",
+       "next_event_type",
+       "state_at_end",
+       "seconds_to_state_change"
+      ],
+      "match_feature_scores": [
+       "match_rank",
+       "feature",
+       "distance",
+       "score_pct",
+       "correlation"
+      ],
+      "query_series": [
+       "step",
+       "timestamp",
+       "feature",
+       "value"
+      ],
+      "match_series": [
+       "match_rank",
+       "step",
+       "timestamp",
+       "feature",
+       "value",
+       "was_missing"
+      ],
+      "comparison": [
+       "match_rank",
+       "feature",
+       "step",
+       "query_value",
+       "match_value",
+       "query_z",
+       "match_z"
+      ],
+      "export": [
+       "type",
+       "match_rank",
+       "equipment_id",
+       "timestamp"
+      ],
+      "after_series": [
+       "match_rank",
+       "step",
+       "timestamp",
+       "feature",
+       "value",
+       "was_missing"
+      ],
+      "match_outcomes": [
+       "match_rank",
+       "feature",
+       "rows_after",
+       "end_value",
+       "horizon_value",
+       "change",
+       "change_pct",
+       "min_after",
+       "max_after"
+      ]
+     },
+     "charts": [
+      "matches",
+      "match_overlay",
+      "match_overlay_normalised",
+      "feature_contributions",
+      "match_timeline",
+      "after_match"
+     ],
+     "derived": []
+    },
+    "search_joint": {
+     "title": "Find co-occurring patterns in two datasets",
+     "description": "Find times at which a pattern in this dataset and a pattern in a second dataset occur together on the same equipment.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "experimental",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [
+      {
+       "name": "secondary",
+       "required": true,
+       "description": "A second timeseries dataset with equipment ids that overlap this one."
+      }
+     ],
+     "min_rows": 3,
+     "config": {
+      "query_equipment_id": null,
+      "query_start": null,
+      "query_end": null,
+      "features": null,
+      "secondary_features": null,
+      "top_k": 5,
+      "min_correlation": 0.5,
+      "search_start": null,
+      "search_end": null,
+      "alignment_tolerance_frac": 0.2,
+      "exclude_query_window": true
+     },
+     "summary": [
+      "query_equipment_id",
+      "query_start",
+      "query_end",
+      "window_length_primary",
+      "window_length_secondary",
+      "common_equipment",
+      "matches_found",
+      "best_score_pct",
+      "best_correlation"
+     ],
+     "tables": {
+      "matches": [
+       "match_rank",
+       "equipment_id",
+       "start_time",
+       "end_time",
+       "secondary_start_time",
+       "distance",
+       "distance_primary",
+       "distance_secondary",
+       "score_pct",
+       "correlation",
+       "correlation_primary",
+       "correlation_secondary"
+      ],
+      "match_feature_scores": [
+       "match_rank",
+       "source",
+       "feature",
+       "distance",
+       "score_pct",
+       "contribution_pct",
+       "correlation"
+      ],
+      "comparison": [
+       "match_rank",
+       "source",
+       "feature",
+       "step",
+       "query_value",
+       "match_value",
+       "query_z",
+       "match_z"
+      ]
+     },
+     "charts": [
+      "matches",
+      "match_overlay",
+      "feature_contributions"
+     ],
+     "derived": []
+    }
+   }
+  },
+  "prognostics.rul": {
+   "title": "Prognostics (RUL)",
+   "lifecycle_stage": "prognose",
+   "description": "Forecasts a signal with a trend model and reports the remaining useful life: the days until it crosses its limit.",
+   "operations": {
+    "forecast_single": {
+     "title": "Forecast one equipment",
+     "description": "Fits a trend forecast to one signal of one equipment and reports how many days remain until it crosses the threshold.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 14,
+     "config": {
+      "equipment_id": null,
+      "max_forecast_days": 180,
+      "feature": null,
+      "strict_reliability_gate": true,
+      "critical_days": 1.0,
+      "threshold_type": "upper",
+      "stale_after_days": 7,
+      "threshold": null,
+      "backtest_holdout_days": 0,
+      "data_window_days": 30,
+      "changepoint_threshold": 0.01,
+      "future_days": 14,
+      "apply_smoothing": false,
+      "smoothing_window": 5
+     },
+     "summary": [
+      "equipment_id",
+      "feature",
+      "threshold",
+      "threshold_type",
+      "fit_status",
+      "status",
+      "rul_days",
+      "rul_conservative_days",
+      "rul_liberal_days",
+      "rul_to_threshold_days",
+      "rul_to_threshold_conservative_days",
+      "rul_to_threshold_liberal_days",
+      "crossing_probability",
+      "predicted_crossing_time",
+      "horizon_days_used",
+      "reliability_exceeded",
+      "last_timestamp",
+      "last_value",
+      "points_fitted",
+      "sampling_interval_seconds",
+      "resampled_hourly",
+      "backtest_forecasts",
+      "backtest_coverage",
+      "backtest_mae_days",
+      "backtest_signal_mae"
+     ],
+     "tables": {
+      "rul": [
+       "equipment_id",
+       "fit_status",
+       "status",
+       "rul_days",
+       "rul_conservative_days",
+       "rul_liberal_days",
+       "rul_to_threshold_days",
+       "rul_to_threshold_conservative_days",
+       "rul_to_threshold_liberal_days",
+       "crossing_probability",
+       "predicted_crossing_time",
+       "horizon_days_used",
+       "reliability_exceeded",
+       "days_since_last_reading",
+       "remaining_days_from_as_of",
+       "earliest_days_from_as_of",
+       "window_start",
+       "last_timestamp",
+       "last_value",
+       "points_fitted",
+       "message"
+      ],
+      "history": [
+       "equipment_id",
+       "timestamp",
+       "value",
+       "smoothed",
+       "in_window"
+      ],
+      "forecast": [
+       "equipment_id",
+       "timestamp",
+       "yhat",
+       "yhat_lower",
+       "yhat_upper",
+       "trend",
+       "is_future"
+      ],
+      "changepoints": [
+       "equipment_id",
+       "timestamp",
+       "trend",
+       "delta",
+       "significant"
+      ],
+      "backtest": [
+       "equipment_id",
+       "origin",
+       "holdout_days",
+       "signal_mae",
+       "actual_crossing_time",
+       "actual_remaining_days",
+       "predicted_remaining_days",
+       "predicted_lower_days",
+       "predicted_upper_days",
+       "crossing_probability",
+       "error_days",
+       "covered"
+      ]
+     },
+     "charts": [
+      "rul",
+      "history",
+      "forecast"
+     ],
+     "derived": []
+    },
+    "forecast_fleet": {
+     "title": "Forecast the fleet",
+     "description": "Runs the same forecast for every equipment and ranks them by the days remaining until the signal crosses the threshold.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 14,
+     "config": {
+      "equipment_ids": null,
+      "max_forecast_days": 180,
+      "feature": null,
+      "strict_reliability_gate": true,
+      "critical_days": 1.0,
+      "threshold_type": "upper",
+      "stale_after_days": 7,
+      "threshold": null,
+      "backtest_holdout_days": 0,
+      "data_window_days": 30,
+      "changepoint_threshold": 0.01,
+      "future_days": 14,
+      "apply_smoothing": false,
+      "smoothing_window": 5,
+      "include_forecasts": true
+     },
+     "summary": [
+      "feature",
+      "threshold",
+      "threshold_type",
+      "future_days",
+      "stale_after_days",
+      "as_of",
+      "equipment_total",
+      "equipment_ok",
+      "equipment_insufficient",
+      "equipment_flat",
+      "equipment_failed",
+      "critical_count",
+      "warning_count",
+      "watch_count",
+      "ok_count",
+      "stale_count",
+      "unknown_count",
+      "min_rul_days",
+      "min_rul_equipment_id",
+      "most_urgent_equipment_id",
+      "resampled_hourly",
+      "backtest_forecasts",
+      "backtest_coverage",
+      "backtest_mae_days",
+      "backtest_signal_mae"
+     ],
+     "tables": {
+      "rul": [
+       "equipment_id",
+       "fit_status",
+       "status",
+       "rul_days",
+       "rul_conservative_days",
+       "rul_liberal_days",
+       "rul_to_threshold_days",
+       "rul_to_threshold_conservative_days",
+       "rul_to_threshold_liberal_days",
+       "crossing_probability",
+       "predicted_crossing_time",
+       "horizon_days_used",
+       "reliability_exceeded",
+       "days_since_last_reading",
+       "remaining_days_from_as_of",
+       "earliest_days_from_as_of",
+       "window_start",
+       "last_timestamp",
+       "last_value",
+       "points_fitted",
+       "message"
+      ],
+      "history": [
+       "equipment_id",
+       "timestamp",
+       "value",
+       "smoothed",
+       "in_window"
+      ],
+      "forecast": [
+       "equipment_id",
+       "timestamp",
+       "yhat",
+       "yhat_lower",
+       "yhat_upper",
+       "trend",
+       "is_future"
+      ],
+      "changepoints": [
+       "equipment_id",
+       "timestamp",
+       "trend",
+       "delta",
+       "significant"
+      ],
+      "backtest": [
+       "equipment_id",
+       "origin",
+       "holdout_days",
+       "signal_mae",
+       "actual_crossing_time",
+       "actual_remaining_days",
+       "predicted_remaining_days",
+       "predicted_lower_days",
+       "predicted_upper_days",
+       "crossing_probability",
+       "error_days",
+       "covered"
+      ]
+     },
+     "charts": [
+      "rul",
+      "history",
+      "forecast",
+      "rul_by_equipment"
+     ],
+     "derived": []
+    }
+   }
+  },
+  "prognostics.rct": {
+   "title": "Prognostics (RCT)",
+   "lifecycle_stage": "prognose",
+   "description": "Projects a degrading signal along a power-law curve with Monte Carlo noise and reports the remaining cycles (readings) and days until it reaches its limit.",
+   "operations": {
+    "forecast_single": {
+     "title": "Forecast one equipment",
+     "description": "Fits a power-law degradation curve to the current cycle of one signal and simulates how many readings, and how many days, remain until it reaches the threshold.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "equipment_id": null,
+      "stale_after_days": 7,
+      "feature": null,
+      "n_simulations": 1000,
+      "phase1_points": 30,
+      "threshold_type": "upper",
+      "min_remaining_points": 30,
+      "threshold": null,
+      "forecast_horizon_days": 90,
+      "timeline_step": 5,
+      "critical_days": 20,
+      "cycle_start": null,
+      "include_timeline": true,
+      "include_backtest": true
+     },
+     "summary": [
+      "equipment_id",
+      "feature",
+      "threshold",
+      "threshold_type",
+      "fit_status",
+      "status",
+      "current_value",
+      "cycle_start",
+      "cycle_start_detected",
+      "forecast_start",
+      "remaining_cycles",
+      "remaining_cycles_lower",
+      "remaining_cycles_upper",
+      "remaining_days",
+      "remaining_days_lower",
+      "remaining_days_upper",
+      "crossing_time",
+      "within_horizon",
+      "crossing_probability",
+      "lookahead_days",
+      "sampling_interval_seconds",
+      "observations_used",
+      "n_simulations",
+      "crossing_paths",
+      "coefficient_a",
+      "coefficient_b",
+      "sigma",
+      "noise_sd",
+      "walk_sd",
+      "start_value",
+      "converged",
+      "resampled_hourly",
+      "backtest_forecasts",
+      "backtest_coverage",
+      "backtest_mae_days"
+     ],
+     "tables": {
+      "rct": [
+       "equipment_id",
+       "fit_status",
+       "status",
+       "current_value",
+       "threshold",
+       "cycle_start",
+       "cycle_start_detected",
+       "forecast_start",
+       "remaining_cycles",
+       "remaining_cycles_lower",
+       "remaining_cycles_upper",
+       "remaining_days",
+       "remaining_days_lower",
+       "remaining_days_upper",
+       "crossing_time",
+       "crossing_time_lower",
+       "crossing_time_upper",
+       "within_horizon",
+       "crossing_paths",
+       "crossing_probability",
+       "lookahead_days",
+       "days_since_last_reading",
+       "remaining_days_from_as_of",
+       "earliest_days_from_as_of",
+       "observations_used",
+       "sampling_interval_seconds",
+       "coefficient_a",
+       "coefficient_b",
+       "sigma",
+       "noise_sd",
+       "walk_sd",
+       "start_value",
+       "message"
+      ],
+      "history": [
+       "equipment_id",
+       "timestamp",
+       "value",
+       "in_cycle"
+      ],
+      "forecast": [
+       "equipment_id",
+       "step",
+       "timestamp",
+       "fitted",
+       "p10",
+       "p50",
+       "p90"
+      ],
+      "timeline": [
+       "equipment_id",
+       "timestamp",
+       "rct_days",
+       "rct_lower_days",
+       "rct_upper_days"
+      ],
+      "backtest": [
+       "equipment_id",
+       "cycle_start",
+       "origin",
+       "lead_fraction",
+       "actual_crossing_time",
+       "actual_remaining_days",
+       "predicted_remaining_days",
+       "predicted_lower_days",
+       "predicted_upper_days",
+       "error_days",
+       "covered",
+       "crossing_probability"
+      ],
+      "backtest_by_lead": [
+       "lead_fraction",
+       "forecasts",
+       "mae_days",
+       "median_error_days",
+       "coverage"
+      ]
+     },
+     "charts": [
+      "rct",
+      "history_forecast",
+      "rct_timeline"
+     ],
+     "derived": []
+    },
+    "forecast_fleet": {
+     "title": "Forecast the fleet",
+     "description": "Runs the same power-law projection for every equipment and ranks them by the days remaining until the signal reaches the threshold.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "equipment_ids": null,
+      "stale_after_days": 7,
+      "feature": null,
+      "n_simulations": 1000,
+      "phase1_points": 30,
+      "threshold_type": "upper",
+      "min_remaining_points": 30,
+      "threshold": null,
+      "forecast_horizon_days": 90,
+      "timeline_step": 5,
+      "critical_days": 20,
+      "cycle_starts": {},
+      "include_forecasts": true,
+      "include_timeline": false,
+      "include_backtest": false
+     },
+     "summary": [
+      "feature",
+      "threshold",
+      "threshold_type",
+      "forecast_horizon_days",
+      "critical_days",
+      "stale_after_days",
+      "as_of",
+      "equipment_total",
+      "equipment_ok",
+      "equipment_not_enough_data",
+      "equipment_not_converged",
+      "equipment_no_crossing",
+      "critical_count",
+      "warning_count",
+      "watch_count",
+      "ok_count",
+      "stale_count",
+      "healthy_count",
+      "unknown_count",
+      "min_remaining_days",
+      "min_remaining_equipment_id",
+      "most_urgent_equipment_id",
+      "resampled_hourly",
+      "backtest_forecasts",
+      "backtest_coverage",
+      "backtest_mae_days"
+     ],
+     "tables": {
+      "rct": [
+       "equipment_id",
+       "fit_status",
+       "status",
+       "current_value",
+       "threshold",
+       "cycle_start",
+       "cycle_start_detected",
+       "forecast_start",
+       "remaining_cycles",
+       "remaining_cycles_lower",
+       "remaining_cycles_upper",
+       "remaining_days",
+       "remaining_days_lower",
+       "remaining_days_upper",
+       "crossing_time",
+       "crossing_time_lower",
+       "crossing_time_upper",
+       "within_horizon",
+       "crossing_paths",
+       "crossing_probability",
+       "lookahead_days",
+       "days_since_last_reading",
+       "remaining_days_from_as_of",
+       "earliest_days_from_as_of",
+       "observations_used",
+       "sampling_interval_seconds",
+       "coefficient_a",
+       "coefficient_b",
+       "sigma",
+       "noise_sd",
+       "walk_sd",
+       "start_value",
+       "message"
+      ],
+      "history": [
+       "equipment_id",
+       "timestamp",
+       "value",
+       "in_cycle"
+      ],
+      "forecast": [
+       "equipment_id",
+       "step",
+       "timestamp",
+       "fitted",
+       "p10",
+       "p50",
+       "p90"
+      ],
+      "timeline": [
+       "equipment_id",
+       "timestamp",
+       "rct_days",
+       "rct_lower_days",
+       "rct_upper_days"
+      ],
+      "backtest": [
+       "equipment_id",
+       "cycle_start",
+       "origin",
+       "lead_fraction",
+       "actual_crossing_time",
+       "actual_remaining_days",
+       "predicted_remaining_days",
+       "predicted_lower_days",
+       "predicted_upper_days",
+       "error_days",
+       "covered",
+       "crossing_probability"
+      ],
+      "backtest_by_lead": [
+       "lead_fraction",
+       "forecasts",
+       "mae_days",
+       "median_error_days",
+       "coverage"
+      ]
+     },
+     "charts": [
+      "rct",
+      "remaining_by_equipment",
+      "history_forecast",
+      "rct_timeline"
+     ],
+     "derived": []
+    }
+   }
+  }
+ }
+}

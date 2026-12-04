@@ -1,0 +1,24 @@
+{
+  "from": "2026-11-01T00:00:00Z",
+  "to": "2026-12-01T00:00:00Z",
+  "group_by": "day",
+  "totals": {
+    "sessions": 4,
+    "runs": 37,
+    "runs_succeeded": 33,
+    "runs_failed": 3,
+    "runs_cancelled": 1,
+    "run_seconds": 1840.5,
+    "rows_processed": 1203400,
+    "upload_bytes": 73400320
+  },
+  "data": [
+    {
+      "key": "2026-11-29",
+      "runs": 12,
+      "run_seconds": 410.0,
+      "rows_processed": 400000,
+      "upload_bytes": 1048576
+    }
+  ]
+}

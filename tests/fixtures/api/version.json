@@ -1,0 +1,19 @@
+{
+  "api_version": "1.0.0",
+  "core_version": "2.0.0",
+  "min_sdk_version": "0.1.0",
+  "environment": "local",
+  "build": {
+    "commit": "abc1234",
+    "built_at": "2026-11-29T12:00:00Z"
+  },
+  "features": {
+    "connectors": true,
+    "user_connections": true,
+    "samples": true,
+    "extras": [
+      "prognostics",
+      "explain"
+    ]
+  }
+}

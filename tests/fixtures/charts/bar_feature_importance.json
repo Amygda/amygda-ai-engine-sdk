@@ -1,0 +1,100 @@
+{
+  "description": "Explainability feature impact: horizontal bars with explicit category order and a vline threshold on the value axis (screen orientation).",
+  "chart": {
+    "id": "importance",
+    "kind": "bar",
+    "title": "Feature impact",
+    "description": "Mean absolute SHAP value per feature.",
+    "table": "importance",
+    "x": {
+      "field": "feature",
+      "title": "Feature",
+      "type": "category"
+    },
+    "y": {
+      "title": "Mean |SHAP|"
+    },
+    "series": [
+      {
+        "y": "importance",
+        "name": "Impact",
+        "color": "accent"
+      }
+    ],
+    "hover": [
+      "rank"
+    ],
+    "orientation": "h",
+    "annotations": [
+      {
+        "type": "vline",
+        "x": 0.1,
+        "label": "Noise floor",
+        "dash": "dot"
+      }
+    ]
+  },
+  "tables": {
+    "importance": {
+      "name": "importance",
+      "columns": [
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "importance",
+          "dtype": "float"
+        },
+        {
+          "name": "rank",
+          "dtype": "int"
+        }
+      ],
+      "rows": [
+        [
+          "engine_speed",
+          0.31,
+          1
+        ],
+        [
+          "oil_temp",
+          0.22,
+          2
+        ],
+        [
+          "vibration_rms",
+          0.17,
+          3
+        ],
+        [
+          "fuel_rate",
+          0.12,
+          4
+        ],
+        [
+          "ambient_temp",
+          0.1,
+          5
+        ],
+        [
+          "load_pct",
+          0.08,
+          6
+        ]
+      ],
+      "total_rows": 6,
+      "offset": 0,
+      "limit": 6
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "bar",
+      "name": "Impact",
+      "mode": null,
+      "n_points": 6
+    }
+  ]
+}

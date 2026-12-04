@@ -1,0 +1,355 @@
+{
+  "data": [
+    {
+      "id": "change_detection",
+      "title": "Change Detection",
+      "description": "Find step changes and drifts in sensor signals with an EWMA control chart.",
+      "guidance": "Use this when you want to know when an asset started behaving differently.",
+      "lifecycle_stage": "detect",
+      "order": 2,
+      "available": true,
+      "operations": [
+        {
+          "id": "tune",
+          "title": "Tune detection",
+          "description": "Search EWMA parameters per feature, against known events when available.",
+          "guidance": "Start here. With events it maximises recall, precision or F1; without events it targets a plausible number of changes.",
+          "stability": "stable",
+          "typical_runtime": "minutes",
+          "requires_extra": null,
+          "available": true,
+          "inputs": {
+            "events": "optional",
+            "requires_role": null,
+            "requires_columns": [],
+            "accepts_roles": [],
+            "extra": [],
+            "min_rows": 30,
+            "notes": ""
+          },
+          "config_schema": {
+            "type": "object",
+            "title": "TuneConfig",
+            "properties": {
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "x-nullable": true,
+                "x-auto": "every numeric feature",
+                "description": "Features to tune.",
+                "x-ui-order": 1
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "both",
+                  "positive",
+                  "negative"
+                ],
+                "default": "both",
+                "description": "Which changes to look for.",
+                "x-ui-order": 2
+              },
+              "objective": {
+                "type": "string",
+                "enum": [
+                  "change_count",
+                  "recall",
+                  "precision",
+                  "f1"
+                ],
+                "x-nullable": true,
+                "x-auto": "recall with events, change_count without",
+                "description": "What tuning optimises.",
+                "x-ui-order": 3
+              },
+              "n_trials": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 1000,
+                "default": 120,
+                "description": "Number of search trials.",
+                "x-ui-order": 4,
+                "x-ui-group": "advanced"
+              }
+            },
+            "x-ui-groups": []
+          },
+          "default_config": {
+            "features": null,
+            "direction": "both",
+            "objective": null,
+            "n_trials": 120
+          },
+          "outputs": {
+            "summary": [
+              {
+                "name": "total_changes",
+                "type": "int",
+                "description": "Number of changes found."
+              }
+            ],
+            "tables": [
+              {
+                "name": "changes",
+                "description": "One row per detected change.",
+                "wide": false,
+                "columns": [
+                  {
+                    "name": "equipment_id",
+                    "dtype": "string",
+                    "description": "Equipment."
+                  }
+                ]
+              }
+            ],
+            "charts": [
+              {
+                "id": "ewma_series",
+                "kind": "line",
+                "title": "Change detection",
+                "tables": [
+                  "series",
+                  "changes"
+                ]
+              }
+            ],
+            "derived": [
+              {
+                "name": "change_scores",
+                "role": "change_scores",
+                "description": "Per-row change confidence."
+              }
+            ],
+            "artifacts": []
+          }
+        },
+        {
+          "id": "detect",
+          "title": "Detect changes",
+          "description": "Run the EWMA detector with given parameters.",
+          "guidance": "Use after tune.",
+          "stability": "stable",
+          "typical_runtime": "minutes",
+          "requires_extra": null,
+          "available": true,
+          "inputs": {
+            "events": "optional",
+            "requires_role": null,
+            "requires_columns": [],
+            "accepts_roles": [],
+            "extra": [],
+            "min_rows": 30,
+            "notes": ""
+          },
+          "config_schema": {
+            "type": "object",
+            "title": "TuneConfig",
+            "properties": {
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "x-nullable": true,
+                "x-auto": "every numeric feature",
+                "description": "Features to tune.",
+                "x-ui-order": 1
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "both",
+                  "positive",
+                  "negative"
+                ],
+                "default": "both",
+                "description": "Which changes to look for.",
+                "x-ui-order": 2
+              },
+              "objective": {
+                "type": "string",
+                "enum": [
+                  "change_count",
+                  "recall",
+                  "precision",
+                  "f1"
+                ],
+                "x-nullable": true,
+                "x-auto": "recall with events, change_count without",
+                "description": "What tuning optimises.",
+                "x-ui-order": 3
+              },
+              "n_trials": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 1000,
+                "default": 120,
+                "description": "Number of search trials.",
+                "x-ui-order": 4,
+                "x-ui-group": "advanced"
+              }
+            },
+            "x-ui-groups": []
+          },
+          "default_config": {
+            "features": null,
+            "direction": "both",
+            "objective": null,
+            "n_trials": 120
+          },
+          "outputs": {
+            "summary": [
+              {
+                "name": "total_changes",
+                "type": "int",
+                "description": "Number of changes found."
+              }
+            ],
+            "tables": [
+              {
+                "name": "changes",
+                "description": "One row per detected change.",
+                "wide": false,
+                "columns": [
+                  {
+                    "name": "equipment_id",
+                    "dtype": "string",
+                    "description": "Equipment."
+                  }
+                ]
+              }
+            ],
+            "charts": [
+              {
+                "id": "ewma_series",
+                "kind": "line",
+                "title": "Change detection",
+                "tables": [
+                  "series",
+                  "changes"
+                ]
+              }
+            ],
+            "derived": [
+              {
+                "name": "change_scores",
+                "role": "change_scores",
+                "description": "Per-row change confidence."
+              }
+            ],
+            "artifacts": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pattern_search",
+      "title": "Pattern Search",
+      "description": "Find where a pattern occurs again.",
+      "guidance": "",
+      "lifecycle_stage": "search",
+      "order": 7,
+      "available": true,
+      "operations": [
+        {
+          "id": "search_joint",
+          "title": "Joint search",
+          "description": "Search two datasets together.",
+          "guidance": "",
+          "stability": "experimental",
+          "typical_runtime": "seconds",
+          "requires_extra": null,
+          "available": true,
+          "inputs": {
+            "events": "unused",
+            "requires_role": null,
+            "requires_columns": [],
+            "accepts_roles": [],
+            "extra": [
+              {
+                "name": "secondary",
+                "required": true
+              }
+            ],
+            "min_rows": null,
+            "notes": ""
+          },
+          "config_schema": {
+            "type": "object",
+            "properties": {}
+          },
+          "default_config": {},
+          "outputs": {
+            "summary": [],
+            "tables": [],
+            "charts": [],
+            "derived": [],
+            "artifacts": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "prognostics.rul",
+      "title": "Prognostics (RUL)",
+      "description": "Remaining useful life.",
+      "guidance": "",
+      "lifecycle_stage": "prognose",
+      "order": 8,
+      "available": true,
+      "operations": [
+        {
+          "id": "forecast_fleet",
+          "title": "Forecast fleet",
+          "description": "Forecast when a feature reaches a threshold, per equipment.",
+          "guidance": "",
+          "stability": "stable",
+          "typical_runtime": "minutes",
+          "requires_extra": "prognostics",
+          "available": false,
+          "inputs": {
+            "events": "unused",
+            "requires_role": null,
+            "requires_columns": [],
+            "accepts_roles": [],
+            "extra": [],
+            "min_rows": null,
+            "notes": ""
+          },
+          "config_schema": {
+            "type": "object",
+            "properties": {
+              "feature": {
+                "type": "string",
+                "description": "Feature to forecast."
+              },
+              "threshold": {
+                "type": "number",
+                "description": "Limit."
+              }
+            }
+          },
+          "default_config": {
+            "feature": null,
+            "threshold": null
+          },
+          "outputs": {
+            "summary": [],
+            "tables": [
+              {
+                "name": "forecasts",
+                "description": "One row per equipment."
+              }
+            ],
+            "charts": [],
+            "derived": [],
+            "artifacts": []
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "run_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "session_id": "ses_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "module": "change_detection",
+  "operation": "tune",
+  "name": "tune engine speed vs failures",
+  "state": "running",
+  "progress": 0.42,
+  "message": "Tuning engine_speed: trial 50/120",
+  "cancel_requested": false,
+  "dataset_id": "ds_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "events_dataset_id": "ds_01jdw3k8q2m5x7r9t1v3y5z7c1",
+  "inputs": {},
+  "config": {
+    "features": [
+      "engine_speed"
+    ],
+    "objective": "recall"
+  },
+  "resolved_config": null,
+  "seed": 42,
+  "data_fingerprint": null,
+  "core_version": "2.0.0",
+  "queue_position": null,
+  "created_at": "2026-11-29T12:10:00Z",
+  "started_at": "2026-11-29T12:10:01Z",
+  "finished_at": null,
+  "duration_seconds": null,
+  "error": null,
+  "result_available": false,
+  "saved_datasets": {},
+  "event_seq": 17
+}

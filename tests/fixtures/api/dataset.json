@@ -1,0 +1,83 @@
+{
+  "id": "ds_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "session_id": "ses_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "name": "rail_demo",
+  "kind": "timeseries",
+  "origin": "upload",
+  "state": "ready",
+  "error": null,
+  "source": {
+    "type": "upload",
+    "filename": "rail_demo.csv",
+    "format": "csv",
+    "size_bytes": 48211,
+    "truncated": false
+  },
+  "rows": 588,
+  "columns": [
+    {
+      "name": "equipment",
+      "dtype": "string",
+      "role": "equipment_id",
+      "canonical_name": "equipment_id",
+      "non_null": 588,
+      "distinct": 4
+    },
+    {
+      "name": "timestamp",
+      "dtype": "string",
+      "role": "timestamp",
+      "canonical_name": "timestamp",
+      "non_null": 588,
+      "distinct": 147
+    },
+    {
+      "name": "engine_speed",
+      "dtype": "float",
+      "role": "feature",
+      "canonical_name": "engine_speed",
+      "non_null": 580,
+      "distinct": 571
+    }
+  ],
+  "mapping": {
+    "timestamp": "timestamp",
+    "timestamp_format": "%Y-%m-%d",
+    "timezone": null,
+    "equipment_id": "equipment",
+    "features": null,
+    "cycle": null,
+    "context": [],
+    "ignore": [],
+    "deduplicate": "first"
+  },
+  "mapping_state": "confirmed",
+  "mapping_version": 1,
+  "canonical": {
+    "rows": 588,
+    "rows_dropped_unparsed_timestamp": 0,
+    "duplicates_dropped": 0,
+    "equipment_count": 4,
+    "equipment_ids": [
+      "car_1_1",
+      "car_1_2",
+      "car_1_3",
+      "car_1_4"
+    ],
+    "equipment_ids_truncated": false,
+    "features": [
+      "engine_speed",
+      "fuel_pressure_absolute"
+    ],
+    "time_start": "2024-06-01T00:00:00Z",
+    "time_end": "2024-10-25T00:00:00Z",
+    "median_interval_seconds": 86400.0,
+    "fingerprint": "sha256:3b1f0c"
+  },
+  "events_dataset_id": null,
+  "derived_from": null,
+  "derived_role": null,
+  "size_bytes": 20480,
+  "created_at": "2026-11-29T12:01:00Z",
+  "updated_at": "2026-11-29T12:02:00Z"
+}

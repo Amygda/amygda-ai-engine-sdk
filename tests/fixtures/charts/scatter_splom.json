@@ -1,0 +1,158 @@
+{
+  "description": "Feature-intelligence scatter matrix over three features, coloured by a string column.",
+  "chart": {
+    "id": "feature_matrix",
+    "kind": "scatter",
+    "title": "Feature relationships",
+    "description": "Pairwise scatter of the selected features.",
+    "table": "features",
+    "color": {
+      "field": "state",
+      "title": "State"
+    },
+    "splom": [
+      "engine_speed",
+      "oil_temp",
+      "vibration_rms"
+    ]
+  },
+  "tables": {
+    "features": {
+      "name": "features",
+      "columns": [
+        {
+          "name": "engine_speed",
+          "dtype": "float"
+        },
+        {
+          "name": "oil_temp",
+          "dtype": "float"
+        },
+        {
+          "name": "vibration_rms",
+          "dtype": "float"
+        },
+        {
+          "name": "state",
+          "dtype": "string"
+        }
+      ],
+      "rows": [
+        [
+          1412.2,
+          80.5,
+          0.976,
+          "idle"
+        ],
+        [
+          1598.9,
+          80.8,
+          1.033,
+          "cruise"
+        ],
+        [
+          1451.1,
+          76.49,
+          0.949,
+          "climb"
+        ],
+        [
+          1495.4,
+          78.77,
+          0.854,
+          "idle"
+        ],
+        [
+          1428.6,
+          88.62,
+          0.909,
+          "cruise"
+        ],
+        [
+          1443.7,
+          79.32,
+          0.962,
+          "climb"
+        ],
+        [
+          1385.0,
+          77.78,
+          0.909,
+          "idle"
+        ],
+        [
+          1613.1,
+          83.35,
+          0.931,
+          "cruise"
+        ],
+        [
+          1486.1,
+          87.63,
+          0.97,
+          "climb"
+        ],
+        [
+          1586.9,
+          76.18,
+          1.071,
+          "idle"
+        ],
+        [
+          1501.2,
+          81.17,
+          0.904,
+          "cruise"
+        ],
+        [
+          1437.5,
+          79.47,
+          1.122,
+          "climb"
+        ],
+        [
+          1470.6,
+          74.96,
+          0.949,
+          "idle"
+        ],
+        [
+          1449.6,
+          84.94,
+          1.089,
+          "cruise"
+        ],
+        [
+          1500.7,
+          81.91,
+          1.116,
+          "climb"
+        ]
+      ],
+      "total_rows": 15,
+      "offset": 0,
+      "limit": 15
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "splom",
+      "name": "idle",
+      "mode": null,
+      "n_points": 5
+    },
+    {
+      "type": "splom",
+      "name": "cruise",
+      "mode": null,
+      "n_points": 5
+    },
+    {
+      "type": "splom",
+      "name": "climb",
+      "mode": null,
+      "n_points": 5
+    }
+  ]
+}

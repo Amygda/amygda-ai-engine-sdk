@@ -1,0 +1,214 @@
+{
+  "description": "Prognostics-style forecast: a prediction band (lower/upper fill), a dashed forecast, a secondary-axis series and a literal threshold line (literal annotations add no legend entry).",
+  "chart": {
+    "id": "risk_forecast",
+    "kind": "line",
+    "title": "Risk score forecast",
+    "description": "Observed risk score, its forecast with an 80% band, and the failure threshold.",
+    "table": "forecast",
+    "x": {
+      "field": "timestamp",
+      "title": "Week",
+      "type": "time"
+    },
+    "y": {
+      "title": "Risk score",
+      "range": [
+        0.0,
+        60.0
+      ]
+    },
+    "y2": {
+      "title": "Alerts per week"
+    },
+    "series": [
+      {
+        "y": "risk_score",
+        "name": "Observed",
+        "mode": "lines+markers",
+        "color": "ink"
+      },
+      {
+        "y": "forecast",
+        "name": "Forecast",
+        "color": "accent",
+        "dash": "dash"
+      },
+      {
+        "y": "n_alerts",
+        "name": "Alerts",
+        "mode": "markers",
+        "color": "muted",
+        "axis": "y2"
+      }
+    ],
+    "bands": [
+      {
+        "lower": "lower",
+        "upper": "upper",
+        "name": "80% interval"
+      }
+    ],
+    "hover": [
+      "n_alerts"
+    ],
+    "annotations": [
+      {
+        "type": "hline",
+        "y": 40.0,
+        "label": "Threshold 40",
+        "color": "danger",
+        "dash": "dash"
+      }
+    ]
+  },
+  "tables": {
+    "forecast": {
+      "name": "forecast",
+      "columns": [
+        {
+          "name": "timestamp",
+          "dtype": "datetime"
+        },
+        {
+          "name": "risk_score",
+          "dtype": "float"
+        },
+        {
+          "name": "forecast",
+          "dtype": "float"
+        },
+        {
+          "name": "lower",
+          "dtype": "float"
+        },
+        {
+          "name": "upper",
+          "dtype": "float"
+        },
+        {
+          "name": "n_alerts",
+          "dtype": "int"
+        }
+      ],
+      "rows": [
+        [
+          "2024-01-01T00:00:00Z",
+          19.49,
+          null,
+          null,
+          null,
+          0
+        ],
+        [
+          "2024-01-08T00:00:00Z",
+          23.7,
+          null,
+          null,
+          null,
+          0
+        ],
+        [
+          "2024-01-15T00:00:00Z",
+          24.81,
+          null,
+          null,
+          null,
+          1
+        ],
+        [
+          "2024-01-22T00:00:00Z",
+          25.34,
+          null,
+          null,
+          null,
+          0
+        ],
+        [
+          "2024-01-29T00:00:00Z",
+          28.46,
+          null,
+          null,
+          null,
+          2
+        ],
+        [
+          "2024-02-05T00:00:00Z",
+          30.96,
+          30.96,
+          30.96,
+          30.96,
+          1
+        ],
+        [
+          "2024-02-12T00:00:00Z",
+          null,
+          33.05,
+          30.95,
+          34.95,
+          3
+        ],
+        [
+          "2024-02-19T00:00:00Z",
+          null,
+          36.45,
+          32.25,
+          40.25,
+          2
+        ],
+        [
+          "2024-02-26T00:00:00Z",
+          null,
+          38.55,
+          32.25,
+          44.25,
+          4
+        ],
+        [
+          "2024-03-04T00:00:00Z",
+          null,
+          41.83,
+          33.43,
+          49.43,
+          5
+        ]
+      ],
+      "total_rows": 10,
+      "offset": 0,
+      "limit": 10
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "scatter",
+      "name": "80% interval",
+      "mode": "lines",
+      "n_points": 10
+    },
+    {
+      "type": "scatter",
+      "name": "80% interval",
+      "mode": "lines",
+      "n_points": 10
+    },
+    {
+      "type": "scatter",
+      "name": "Observed",
+      "mode": "lines+markers",
+      "n_points": 10
+    },
+    {
+      "type": "scatter",
+      "name": "Forecast",
+      "mode": "lines",
+      "n_points": 10
+    },
+    {
+      "type": "scatter",
+      "name": "Alerts",
+      "mode": "markers",
+      "n_points": 10
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "name": "rail_demo",
+      "title": "Rail demo",
+      "description": "Four rail cars, daily readings.",
+      "rows": 588,
+      "columns": 9,
+      "kind": "timeseries",
+      "suggested_modules": [
+        "change_detection"
+      ],
+      "events_sample": "rail_demo_events",
+      "sector": "rail",
+      "source": "synthetic"
+    }
+  ]
+}

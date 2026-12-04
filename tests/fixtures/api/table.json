@@ -1,0 +1,38 @@
+{
+  "name": "changes",
+  "columns": [
+    {
+      "name": "equipment_id",
+      "dtype": "string"
+    },
+    {
+      "name": "start_time",
+      "dtype": "datetime"
+    },
+    {
+      "name": "n_points",
+      "dtype": "int"
+    },
+    {
+      "name": "peak_confidence",
+      "dtype": "float"
+    }
+  ],
+  "rows": [
+    [
+      "car_1_1",
+      "2024-07-06T00:00:00Z",
+      3,
+      1.82
+    ],
+    [
+      "car_1_3",
+      "2024-08-20T00:00:00Z",
+      1,
+      null
+    ]
+  ],
+  "total_rows": 2,
+  "offset": 0,
+  "limit": 100
+}

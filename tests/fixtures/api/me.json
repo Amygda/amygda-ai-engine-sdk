@@ -1,0 +1,17 @@
+{
+  "key_id": "key_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "key_name": "analytics team",
+  "key_prefix": "aie_Zk3q9d2L",
+  "org_id": "org_01jdw3k8q2m5x7r9t1v3y5z7b9",
+  "org_name": "Example Rail",
+  "created_at": "2026-11-29T12:00:00Z",
+  "expires_at": null,
+  "limits": {
+    "max_sessions": 10,
+    "max_concurrent_runs": 2,
+    "max_upload_mb": 512,
+    "max_dataset_rows": 10000000,
+    "session_ttl_seconds": 86400,
+    "session_max_ttl_seconds": 604800
+  }
+}

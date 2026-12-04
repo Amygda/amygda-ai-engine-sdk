@@ -1,0 +1,603 @@
+{
+  "description": "Two facet levels, a line gap (null value), table-driven spans and lines; named annotations add one legend-only trace each, except one with no rows after its filter and the facets (car_1_1 has no negative change, so no 'Negative change' entry).",
+  "chart": {
+    "id": "ewma_series",
+    "kind": "line",
+    "title": "Change detection",
+    "description": "Raw signal with its smoothed trend; vertical lines mark where a change starts.",
+    "table": "series",
+    "facet": [
+      {
+        "field": "feature",
+        "title": "Feature"
+      },
+      {
+        "field": "equipment_id",
+        "mode": "tabs",
+        "title": "Equipment"
+      }
+    ],
+    "x": {
+      "field": "timestamp",
+      "title": "Timestamp",
+      "type": "time"
+    },
+    "y": {
+      "title": "Value"
+    },
+    "series": [
+      {
+        "y": "value",
+        "name": "Signal",
+        "color": "series_4"
+      },
+      {
+        "y": "ewma_mean",
+        "name": "Smoothed trend",
+        "color": "accent"
+      }
+    ],
+    "annotations": [
+      {
+        "type": "vspan",
+        "table": "changes",
+        "x0_field": "start_time",
+        "x1_field": "end_time",
+        "filter": [
+          {
+            "field": "direction",
+            "value": "positive"
+          }
+        ],
+        "color": "success",
+        "opacity": 0.15
+      },
+      {
+        "type": "vline",
+        "table": "changes",
+        "x_field": "start_time",
+        "filter": [
+          {
+            "field": "direction",
+            "value": "positive"
+          }
+        ],
+        "name": "Positive change",
+        "color": "success",
+        "width": 3.0
+      },
+      {
+        "type": "vspan",
+        "table": "changes",
+        "x0_field": "start_time",
+        "x1_field": "end_time",
+        "filter": [
+          {
+            "field": "direction",
+            "value": "negative"
+          }
+        ],
+        "color": "danger",
+        "opacity": 0.15
+      },
+      {
+        "type": "vline",
+        "table": "changes",
+        "x_field": "start_time",
+        "filter": [
+          {
+            "field": "direction",
+            "value": "negative"
+          }
+        ],
+        "name": "Negative change",
+        "color": "danger",
+        "width": 3.0
+      },
+      {
+        "type": "vline",
+        "table": "events",
+        "x_field": "timestamp",
+        "name": "Event",
+        "color": "warning",
+        "width": 3.0
+      }
+    ]
+  },
+  "tables": {
+    "series": {
+      "name": "series",
+      "columns": [
+        {
+          "name": "equipment_id",
+          "dtype": "string"
+        },
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "timestamp",
+          "dtype": "datetime"
+        },
+        {
+          "name": "value",
+          "dtype": "float"
+        },
+        {
+          "name": "ewma_mean",
+          "dtype": "float"
+        }
+      ],
+      "rows": [
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-01T00:00:00Z",
+          1500.037,
+          1500.037
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-02T00:00:00Z",
+          1508.962,
+          1505.287
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-03T00:00:00Z",
+          1491.776,
+          1499.118
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-04T00:00:00Z",
+          null,
+          1499.118
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-05T00:00:00Z",
+          1486.36,
+          1494.081
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-06T00:00:00Z",
+          1470.251,
+          1485.488
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-07T00:00:00Z",
+          1621.804,
+          1531.835
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-08T00:00:00Z",
+          1660.206,
+          1573.803
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-09T00:00:00Z",
+          1605.234,
+          1583.809
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-10T00:00:00Z",
+          1601.386,
+          1589.304
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-11T00:00:00Z",
+          1634.695,
+          1603.317
+        ],
+        [
+          "car_1_1",
+          "engine_speed",
+          "2024-07-12T00:00:00Z",
+          1630.707,
+          1611.7
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-01T00:00:00Z",
+          82.173,
+          82.173
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-02T00:00:00Z",
+          80.474,
+          81.174
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-03T00:00:00Z",
+          81.952,
+          81.529
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-04T00:00:00Z",
+          null,
+          81.529
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-05T00:00:00Z",
+          79.795,
+          80.845
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-06T00:00:00Z",
+          81.25,
+          80.991
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-07T00:00:00Z",
+          85.442,
+          82.504
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-08T00:00:00Z",
+          86.445,
+          83.793
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-09T00:00:00Z",
+          85.54,
+          84.349
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-10T00:00:00Z",
+          88.174,
+          85.545
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-11T00:00:00Z",
+          86.481,
+          85.834
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "2024-07-12T00:00:00Z",
+          89.005,
+          86.804
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-01T00:00:00Z",
+          1504.703,
+          1504.703
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-02T00:00:00Z",
+          1494.392,
+          1498.638
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-03T00:00:00Z",
+          1424.497,
+          1464.784
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-04T00:00:00Z",
+          null,
+          1464.784
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-05T00:00:00Z",
+          1498.545,
+          1478.112
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-06T00:00:00Z",
+          1503.399,
+          1487.231
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-07T00:00:00Z",
+          1334.096,
+          1435.165
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-08T00:00:00Z",
+          1365.667,
+          1412.445
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-09T00:00:00Z",
+          1350.644,
+          1392.77
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-10T00:00:00Z",
+          1355.735,
+          1381.192
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-11T00:00:00Z",
+          1411.827,
+          1390.65
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "2024-07-12T00:00:00Z",
+          1355.774,
+          1379.976
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-01T00:00:00Z",
+          81.947,
+          81.947
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-02T00:00:00Z",
+          83.45,
+          82.831
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-03T00:00:00Z",
+          81.043,
+          82.015
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-04T00:00:00Z",
+          null,
+          82.015
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-05T00:00:00Z",
+          82.181,
+          82.08
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-06T00:00:00Z",
+          82.105,
+          82.089
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-07T00:00:00Z",
+          73.431,
+          79.145
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-08T00:00:00Z",
+          75.565,
+          77.975
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-09T00:00:00Z",
+          77.668,
+          77.877
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-10T00:00:00Z",
+          72.903,
+          76.322
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-11T00:00:00Z",
+          76.849,
+          76.485
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "2024-07-12T00:00:00Z",
+          75.636,
+          76.225
+        ]
+      ],
+      "total_rows": 48,
+      "offset": 0,
+      "limit": 48
+    },
+    "changes": {
+      "name": "changes",
+      "columns": [
+        {
+          "name": "equipment_id",
+          "dtype": "string"
+        },
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "direction",
+          "dtype": "string"
+        },
+        {
+          "name": "start_time",
+          "dtype": "datetime"
+        },
+        {
+          "name": "end_time",
+          "dtype": "datetime"
+        },
+        {
+          "name": "peak_confidence",
+          "dtype": "float"
+        }
+      ],
+      "rows": [
+        [
+          "car_1_1",
+          "engine_speed",
+          "positive",
+          "2024-07-07T00:00:00Z",
+          "2024-07-12T00:00:00Z",
+          1.82
+        ],
+        [
+          "car_1_1",
+          "oil_temp",
+          "positive",
+          "2024-07-08T00:00:00Z",
+          "2024-07-12T00:00:00Z",
+          1.11
+        ],
+        [
+          "car_1_3",
+          "engine_speed",
+          "negative",
+          "2024-07-07T00:00:00Z",
+          "2024-07-11T00:00:00Z",
+          2.4
+        ],
+        [
+          "car_1_3",
+          "oil_temp",
+          "negative",
+          "2024-07-09T00:00:00Z",
+          "2024-07-12T00:00:00Z",
+          0.97
+        ]
+      ],
+      "total_rows": 4,
+      "offset": 0,
+      "limit": 4
+    },
+    "events": {
+      "name": "events",
+      "columns": [
+        {
+          "name": "equipment_id",
+          "dtype": "string"
+        },
+        {
+          "name": "timestamp",
+          "dtype": "datetime"
+        },
+        {
+          "name": "event_type",
+          "dtype": "string"
+        }
+      ],
+      "rows": [
+        [
+          "car_1_1",
+          "2024-07-10T00:00:00Z",
+          "bearing replaced"
+        ],
+        [
+          "car_1_3",
+          "2024-07-04T00:00:00Z",
+          "inspection"
+        ]
+      ],
+      "total_rows": 2,
+      "offset": 0,
+      "limit": 2
+    }
+  },
+  "facets": {
+    "feature": "engine_speed",
+    "equipment_id": "car_1_1"
+  },
+  "expected_traces": [
+    {
+      "type": "scatter",
+      "name": "Signal",
+      "mode": "lines",
+      "n_points": 12
+    },
+    {
+      "type": "scatter",
+      "name": "Smoothed trend",
+      "mode": "lines",
+      "n_points": 12
+    },
+    {
+      "type": "scatter",
+      "name": "Positive change",
+      "mode": "lines",
+      "n_points": 1
+    },
+    {
+      "type": "scatter",
+      "name": "Event",
+      "mode": "lines",
+      "n_points": 1
+    }
+  ]
+}

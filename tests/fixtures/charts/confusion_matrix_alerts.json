@@ -1,0 +1,80 @@
+{
+  "description": "Alert evaluation: confusion matrix with explicit label order, row-normalised.",
+  "chart": {
+    "id": "alert_confusion",
+    "kind": "confusion_matrix",
+    "title": "Alerts vs failures",
+    "description": "Rows are what happened; columns are what the alerts said.",
+    "table": "confusion",
+    "x": {
+      "title": "Predicted"
+    },
+    "y": {
+      "title": "Actual"
+    },
+    "matrix": {
+      "actual_labels": [
+        "failure",
+        "no failure"
+      ],
+      "predicted_labels": [
+        "failure",
+        "no failure"
+      ],
+      "normalise": "row"
+    }
+  },
+  "tables": {
+    "confusion": {
+      "name": "confusion",
+      "columns": [
+        {
+          "name": "actual",
+          "dtype": "string"
+        },
+        {
+          "name": "predicted",
+          "dtype": "string"
+        },
+        {
+          "name": "count",
+          "dtype": "int"
+        }
+      ],
+      "rows": [
+        [
+          "failure",
+          "failure",
+          14
+        ],
+        [
+          "failure",
+          "no failure",
+          3
+        ],
+        [
+          "no failure",
+          "failure",
+          5
+        ],
+        [
+          "no failure",
+          "no failure",
+          178
+        ]
+      ],
+      "total_rows": 4,
+      "offset": 0,
+      "limit": 4
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "heatmap",
+      "name": null,
+      "mode": null,
+      "n_points": 4
+    }
+  ]
+}

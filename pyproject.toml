@@ -1,0 +1,28 @@
+[project]
+name = "amygda-ai-engine-sdk"
+version = "0.1.0"
+description = "Analyse industrial equipment sensor data with the Amygda AI Engine, from Python or your AI coding agent"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Amygda Labs" }]
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.9,<3",
+    "pandas>=2.0,<3",
+    "pyarrow>=14",
+]
+
+[project.optional-dependencies]
+plot = ["plotly>=5.18"]
+
+[project.scripts]
+amygda-ai-engine = "amygda_ai_engine_sdk.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/amygda_ai_engine_sdk"]

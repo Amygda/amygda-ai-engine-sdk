@@ -1,0 +1,197 @@
+{
+  "description": "Data-understanding availability: y.field with a categorical colour (one trace per value, category_colors), stacked, faceted by equipment in grid mode, with an hline target.",
+  "chart": {
+    "id": "availability",
+    "kind": "bar",
+    "title": "Data availability by month",
+    "table": "availability",
+    "facet": [
+      {
+        "field": "equipment_id",
+        "mode": "grid",
+        "title": "Equipment"
+      }
+    ],
+    "x": {
+      "field": "month",
+      "title": "Month",
+      "type": "category"
+    },
+    "y": {
+      "field": "pct",
+      "title": "% of expected points",
+      "range": [
+        0.0,
+        100.0
+      ]
+    },
+    "color": {
+      "field": "quality",
+      "category_colors": {
+        "valid": "success",
+        "missing": "neutral"
+      }
+    },
+    "barmode": "stack",
+    "annotations": [
+      {
+        "type": "hline",
+        "y": 80.0,
+        "label": "Target",
+        "color": "warning",
+        "dash": "dash"
+      }
+    ]
+  },
+  "tables": {
+    "availability": {
+      "name": "availability",
+      "columns": [
+        {
+          "name": "equipment_id",
+          "dtype": "string"
+        },
+        {
+          "name": "month",
+          "dtype": "string"
+        },
+        {
+          "name": "quality",
+          "dtype": "string"
+        },
+        {
+          "name": "pct",
+          "dtype": "float"
+        }
+      ],
+      "rows": [
+        [
+          "car_1_1",
+          "2024-01",
+          "valid",
+          90.1
+        ],
+        [
+          "car_1_1",
+          "2024-01",
+          "missing",
+          9.9
+        ],
+        [
+          "car_1_1",
+          "2024-02",
+          "valid",
+          78.2
+        ],
+        [
+          "car_1_1",
+          "2024-02",
+          "missing",
+          21.8
+        ],
+        [
+          "car_1_1",
+          "2024-03",
+          "valid",
+          88.1
+        ],
+        [
+          "car_1_1",
+          "2024-03",
+          "missing",
+          11.9
+        ],
+        [
+          "car_1_1",
+          "2024-04",
+          "valid",
+          91.7
+        ],
+        [
+          "car_1_1",
+          "2024-04",
+          "missing",
+          8.3
+        ],
+        [
+          "car_1_3",
+          "2024-01",
+          "valid",
+          92.3
+        ],
+        [
+          "car_1_3",
+          "2024-01",
+          "missing",
+          7.7
+        ],
+        [
+          "car_1_3",
+          "2024-02",
+          "valid",
+          74.0
+        ],
+        [
+          "car_1_3",
+          "2024-02",
+          "missing",
+          26.0
+        ],
+        [
+          "car_1_3",
+          "2024-03",
+          "valid",
+          70.7
+        ],
+        [
+          "car_1_3",
+          "2024-03",
+          "missing",
+          29.3
+        ],
+        [
+          "car_1_3",
+          "2024-04",
+          "valid",
+          86.3
+        ],
+        [
+          "car_1_3",
+          "2024-04",
+          "missing",
+          13.7
+        ]
+      ],
+      "total_rows": 16,
+      "offset": 0,
+      "limit": 16
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "bar",
+      "name": "valid",
+      "mode": null,
+      "n_points": 4
+    },
+    {
+      "type": "bar",
+      "name": "missing",
+      "mode": null,
+      "n_points": 4
+    },
+    {
+      "type": "bar",
+      "name": "valid",
+      "mode": null,
+      "n_points": 4
+    },
+    {
+      "type": "bar",
+      "name": "missing",
+      "mode": null,
+      "n_points": 4
+    }
+  ]
+}

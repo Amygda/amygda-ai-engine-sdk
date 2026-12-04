@@ -1,0 +1,58 @@
+# Compose file behind `amygda-ai-engine local up|down|status|logs`: the compiled API image and,
+# with `local up --with-web`, the web app. The same services as the on-prem compose file, sized
+# for one machine: the data lives in a host directory instead of a named volume, and nothing
+# listens beyond 127.0.0.1.
+#
+# Set by the CLI (all optional when running `docker compose` by hand):
+#   AIENGINE_LOCAL_PORT        host port of the API (default 8000)
+#   AIENGINE_LOCAL_WEB_PORT    host port of the web app (default 8080, profile "web")
+#   AIENGINE_LOCAL_DATA_DIR    host directory for the database, datasets and results
+#   AIENGINE_LICENCE           the licence Amygda issued (required: the API refuses requests without)
+# Optional overrides:
+#   AIENGINE_LOCAL_API_IMAGE / AIENGINE_LOCAL_WEB_IMAGE   full image references
+#   AIENGINE_LOCAL_UID / AIENGINE_LOCAL_GID               owner of the data directory on Linux
+#   AIENGINE_LOCAL_SECRET_KEY                             else one is generated in the data dir
+name: amygda-ai-engine
+
+services:
+  api:
+    image: ${AIENGINE_LOCAL_API_IMAGE:-ghcr.io/amygda/ai-engine-api:latest}
+    restart: unless-stopped
+    user: "${AIENGINE_LOCAL_UID:-10001}:${AIENGINE_LOCAL_GID:-10001}"
+    environment:
+      AIENGINE_ENV: onprem
+      # The licence Amygda issued for this installation (one line, starts with aielic1.)
+      AIENGINE_LICENCE: ${AIENGINE_LICENCE:-}
+      AIENGINE_DATABASE_URL: sqlite:////data/aiengine.db
+      AIENGINE_STORAGE_BACKEND: local
+      AIENGINE_STORAGE_ROOT: /data/storage
+      AIENGINE_SECRET_KEY: ${AIENGINE_LOCAL_SECRET_KEY:-}
+    ports:
+      - "127.0.0.1:${AIENGINE_LOCAL_PORT:-8000}:8000"
+    volumes:
+      - "${AIENGINE_LOCAL_DATA_DIR:-./ai-engine-data}:/data"
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  web:
+    image: ${AIENGINE_LOCAL_WEB_IMAGE:-ghcr.io/amygda/ai-engine-web:latest}
+    restart: unless-stopped
+    profiles: ["web"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      AIENGINE_API_UPSTREAM: http://api:8000
+    ports:
+      - "127.0.0.1:${AIENGINE_LOCAL_WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /etc/nginx/conf.d:mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

@@ -1,0 +1,24 @@
+{
+  "mapping": {
+    "timestamp": "timestamp",
+    "timestamp_format": "%Y-%m-%d",
+    "equipment_id": "equipment"
+  },
+  "confidence": {
+    "timestamp": 0.97,
+    "equipment_id": 0.9
+  },
+  "reasons": {
+    "timestamp": [
+      "Every value parses as a date."
+    ],
+    "equipment_id": [
+      "4 distinct values repeat across timestamps."
+    ]
+  },
+  "alternatives": {
+    "equipment_id": [
+      "site"
+    ]
+  }
+}

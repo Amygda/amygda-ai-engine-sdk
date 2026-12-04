@@ -1,0 +1,19 @@
+{
+  "error": {
+    "code": "invalid_config",
+    "message": "min_changes must be less than or equal to max_changes.",
+    "details": {
+      "errors": [
+        {
+          "loc": [
+            "config",
+            "max_positive_changes"
+          ],
+          "msg": "must be >= min_positive_changes",
+          "type": "value_error"
+        }
+      ]
+    },
+    "request_id": "req_01jdw3k8q2m5x7r9t1v3y5z7b9"
+  }
+}

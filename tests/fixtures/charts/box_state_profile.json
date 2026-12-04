@@ -1,0 +1,162 @@
+{
+  "description": "State-mapping profile: precomputed box statistics per state, coloured by state, with an outliers table (one markers trace).",
+  "chart": {
+    "id": "state_profile",
+    "kind": "box",
+    "title": "Engine speed by state",
+    "table": "profile",
+    "facet": [
+      {
+        "field": "feature",
+        "title": "Feature"
+      }
+    ],
+    "y": {
+      "title": "Engine speed (rpm)"
+    },
+    "box": {
+      "group": "state",
+      "mean": "mean",
+      "outliers_table": "outliers",
+      "color_by": "state"
+    }
+  },
+  "tables": {
+    "profile": {
+      "name": "profile",
+      "columns": [
+        {
+          "name": "state",
+          "dtype": "string"
+        },
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "q1",
+          "dtype": "float"
+        },
+        {
+          "name": "median",
+          "dtype": "float"
+        },
+        {
+          "name": "q3",
+          "dtype": "float"
+        },
+        {
+          "name": "lower_whisker",
+          "dtype": "float"
+        },
+        {
+          "name": "upper_whisker",
+          "dtype": "float"
+        },
+        {
+          "name": "mean",
+          "dtype": "float"
+        }
+      ],
+      "rows": [
+        [
+          "idle",
+          "engine_speed",
+          617.5,
+          650.0,
+          689.0,
+          552.5,
+          767.0,
+          656.5
+        ],
+        [
+          "cruise",
+          "engine_speed",
+          1425.0,
+          1500.0,
+          1590.0,
+          1275.0,
+          1770.0,
+          1515.0
+        ],
+        [
+          "climb",
+          "engine_speed",
+          1757.5,
+          1850.0,
+          1961.0,
+          1572.5,
+          2183.0,
+          1868.5
+        ]
+      ],
+      "total_rows": 3,
+      "offset": 0,
+      "limit": 3
+    },
+    "outliers": {
+      "name": "outliers",
+      "columns": [
+        {
+          "name": "state",
+          "dtype": "string"
+        },
+        {
+          "name": "feature",
+          "dtype": "string"
+        },
+        {
+          "name": "value",
+          "dtype": "float"
+        }
+      ],
+      "rows": [
+        [
+          "idle",
+          "engine_speed",
+          420.0
+        ],
+        [
+          "climb",
+          "engine_speed",
+          2300.0
+        ],
+        [
+          "climb",
+          "engine_speed",
+          1400.0
+        ]
+      ],
+      "total_rows": 3,
+      "offset": 0,
+      "limit": 3
+    }
+  },
+  "facets": {},
+  "expected_traces": [
+    {
+      "type": "box",
+      "name": "idle",
+      "mode": null,
+      "n_points": 1
+    },
+    {
+      "type": "box",
+      "name": "cruise",
+      "mode": null,
+      "n_points": 1
+    },
+    {
+      "type": "box",
+      "name": "climb",
+      "mode": null,
+      "n_points": 1
+    },
+    {
+      "type": "scatter",
+      "name": "Outliers",
+      "mode": "markers",
+      "n_points": 3
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "module": "change_detection",
+  "operation": "tune",
+  "config": {
+    "features": [
+      "engine_speed"
+    ],
+    "direction": "both",
+    "objective": "change_count",
+    "min_positive_changes": 1,
+    "max_positive_changes": 5,
+    "n_trials": 120
+  },
+  "rationale": [
+    {
+      "field": "objective",
+      "value": "change_count",
+      "reason": "No events dataset is linked, so tuning targets a plausible number of changes."
+    }
+  ],
+  "warnings": []
+}

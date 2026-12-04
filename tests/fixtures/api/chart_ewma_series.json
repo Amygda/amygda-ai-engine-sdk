@@ -1,0 +1,109 @@
+{
+  "id": "ewma_series",
+  "kind": "line",
+  "title": "Change detection",
+  "description": "Raw signal with its smoothed trend; vertical lines mark where a change starts.",
+  "table": "series",
+  "facet": [
+    {
+      "field": "feature",
+      "mode": "select",
+      "title": "Feature"
+    },
+    {
+      "field": "equipment_id",
+      "mode": "tabs",
+      "title": "Equipment"
+    }
+  ],
+  "x": {
+    "field": "timestamp",
+    "title": "Timestamp",
+    "type": "time"
+  },
+  "y": {
+    "title": "Value"
+  },
+  "series": [
+    {
+      "y": "value",
+      "name": "Signal",
+      "color": "series_4"
+    },
+    {
+      "y": "ewma_mean",
+      "name": "Smoothed trend",
+      "color": "accent"
+    }
+  ],
+  "annotations": [
+    {
+      "type": "vspan",
+      "table": "changes",
+      "x0_field": "start_time",
+      "x1_field": "end_time",
+      "filter": [
+        {
+          "field": "direction",
+          "op": "eq",
+          "value": "positive"
+        }
+      ],
+      "color": "success",
+      "opacity": 0.15
+    },
+    {
+      "type": "vline",
+      "table": "changes",
+      "x_field": "start_time",
+      "filter": [
+        {
+          "field": "direction",
+          "op": "eq",
+          "value": "positive"
+        }
+      ],
+      "name": "Positive change",
+      "color": "success",
+      "width": 3
+    },
+    {
+      "type": "vspan",
+      "table": "changes",
+      "x0_field": "start_time",
+      "x1_field": "end_time",
+      "filter": [
+        {
+          "field": "direction",
+          "op": "eq",
+          "value": "negative"
+        }
+      ],
+      "color": "danger",
+      "opacity": 0.15
+    },
+    {
+      "type": "vline",
+      "table": "changes",
+      "x_field": "start_time",
+      "filter": [
+        {
+          "field": "direction",
+          "op": "eq",
+          "value": "negative"
+        }
+      ],
+      "name": "Negative change",
+      "color": "danger",
+      "width": 3
+    },
+    {
+      "type": "vline",
+      "table": "events",
+      "x_field": "timestamp",
+      "name": "Event",
+      "color": "warning",
+      "width": 3
+    }
+  ]
+}
