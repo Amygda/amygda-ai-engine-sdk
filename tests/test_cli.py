@@ -315,7 +315,8 @@ def test_local_up_reports_an_unreadable_licence_file(run, docker, tmp_path):
 def test_local_up_with_web_and_data_dir(run, docker, tmp_path):
     calls, _ = docker
     data = tmp_path / "engine data"
-    assert run("local", "up", "--with-web", "--data-dir", str(data))[0] == 0
+    code, out, _ = run("local", "up", "--with-web", "--data-dir", str(data))
+    assert code == 0 and "web app is at http://localhost:8080" in out
     assert calls[0]["command"][6:] == ["--profile", "web", "up", "-d"]
     assert calls[0]["env"]["AIENGINE_LOCAL_PORT"] == "8000"
     assert calls[0]["env"]["AIENGINE_LOCAL_DATA_DIR"] == str(data.resolve()) and data.is_dir()

@@ -404,6 +404,9 @@ def _cmd_local_up(args: argparse.Namespace) -> int:
         return code
     base_url = f"http://localhost:{args.port}"
     print(f"ai-engine is starting at {base_url} (data in {data_dir})")
+    if args.with_web:
+        web_port = os.environ.get("AIENGINE_LOCAL_WEB_PORT", "8080")
+        print(f"The web app is at http://localhost:{web_port} (sign in with your API key)")
     admin = f"docker compose -p {COMPOSE_PROJECT} exec api amygda-ai-engine-admin"
     print("Create an API key (once):")
     print(f'  {admin} orgs create "My team"')
