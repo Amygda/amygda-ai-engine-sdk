@@ -17,7 +17,7 @@ SUPPORTED_UPLOAD_SUFFIXES: Final = (".csv", ".csv.gz", ".parquet")
 
 
 class Unset(enum.Enum):
-    """Type of :data:`UNSET`: "the caller did not pass this argument"."""
+    """Type of ``UNSET``: "the caller did not pass this argument"."""
 
     UNSET = "UNSET"
 

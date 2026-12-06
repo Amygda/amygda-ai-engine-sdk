@@ -1,9 +1,9 @@
 """Exceptions raised by the SDK.
 
-Every error derives from :class:`AIEngineSDKError`, so ``except AIEngineSDKError`` catches
-anything the SDK raises on purpose. HTTP failures are :class:`ApiError` subclasses built from
-the API's error envelope; a run that ends badly raises :class:`RunFailed`,
-:class:`RunCancelled` or :class:`RunTimeout` from ``Run.wait``.
+Every error derives from ``AIEngineSDKError``, so ``except AIEngineSDKError`` catches
+anything the SDK raises on purpose. HTTP failures are ``ApiError`` subclasses built from
+the API's error envelope; a run that ends badly raises ``RunFailed``,
+``RunCancelled`` or ``RunTimeout`` from ``Run.wait``.
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ class RunFailed(AIEngineSDKError):
     """A run finished in state ``failed``.
 
     Attributes:
-        run: the :class:`~amygda_ai_engine_sdk.Run` that failed.
+        run: the ``amygda_ai_engine_sdk.Run`` that failed.
         code: run error code, e.g. ``insufficient_data`` or ``model_fit_failed``.
         message: plain-language explanation from the server.
         details: extra structured information.
@@ -195,7 +195,7 @@ class DatasetFailed(AIEngineSDKError):
     """A dataset load (from a database connection) ended in state ``failed``.
 
     Attributes:
-        dataset: the failed :class:`Dataset`.
+        dataset: the failed ``Dataset``.
         code: e.g. ``connector_error``, ``invalid_query`` or ``limit_exceeded``.
         message: plain-language explanation from the server.
     """

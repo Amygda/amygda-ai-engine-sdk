@@ -1,4 +1,4 @@
-"""Turn a :class:`~amygda_ai_engine_sdk.ChartSpec` and result tables into a plotly figure.
+"""Turn a ``amygda_ai_engine_sdk.ChartSpec`` and result tables into a plotly figure.
 
 ``render(chart, tables, **facets)`` follows the same rendering rules as the web app, so a chart looks the same in a notebook
 and in the browser. It is deterministic: the same spec and tables always give the same figure.
@@ -96,7 +96,7 @@ def render(
     """Build the plotly figure of a chart.
 
     Args:
-        chart: the chart specification (a :class:`ChartSpec` or its dict form).
+        chart: the chart specification (a ``ChartSpec`` or its dict form).
         tables: the result tables the chart reads, by name (``chart.table_names()`` lists
             them). Secondary tables (annotations, outliers) may be missing; the default table
             may not.

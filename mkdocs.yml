@@ -1,0 +1,116 @@
+site_name: Amygda AI Engine SDK
+site_description: Analyse industrial equipment sensor data with the Amygda AI Engine, from Python.
+site_url: https://amygda.github.io/amygda-ai-engine-sdk/
+repo_url: https://github.com/Amygda/amygda-ai-engine-sdk
+repo_name: Amygda/amygda-ai-engine-sdk
+edit_uri: ""
+copyright: Copyright Amygda Labs. SDK licensed under Apache-2.0.
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: white
+      accent: blue
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: blue
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  font:
+    text: Inter
+    code: JetBrains Mono
+
+nav:
+  - Home: index.md
+  - Guide:
+      - Connect: guide/connect.md
+      - Load your data: guide/data.md
+      - Run an analysis: guide/analyses.md
+      - Read the results: guide/results.md
+      - When something goes wrong: guide/errors.md
+      - Work with an AI agent: guide/agents.md
+      - Command line: guide/cli.md
+  - Modules:
+      - modules/index.md
+      - Data Understanding: modules/data_understanding.md
+      - Change Detection: modules/change_detection.md
+      - Equipment State Mapping: modules/state_mapping.md
+      - State Explainability: modules/explainability.md
+      - Feature Intelligence: modules/feature_intelligence.md
+      - Feature Trendability: modules/trendability.md
+      - Pattern Search: modules/pattern_search.md
+      - Prognostics (RUL): modules/prognostics_rul.md
+      - Prognostics (RCT): modules/prognostics_rct.md
+  - Reference:
+      - Client: reference/client.md
+      - Session: reference/session.md
+      - Datasets: reference/datasets.md
+      - Runs and results: reference/runs.md
+      - Information objects: reference/models.md
+      - Errors: reference/errors.md
+  - Examples:
+      - Quickstart: examples/quickstart.ipynb
+      - Data quality: examples/01_data_quality.ipynb
+      - Change detection: examples/02_change_detection.ipynb
+      - Operating states: examples/03_operating_states.ipynb
+      - Features: examples/04_features.ipynb
+      - Pattern search: examples/05_pattern_search.ipynb
+      - Prognostics: examples/06_prognostics.ipynb
+      - Health review: examples/07_health_review.ipynb
+
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false
+      include_source: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            extensions:
+              - docs/_ext/optional_settings.py:OptionalSettings
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            members_order: source
+            filters: ["!^_"]
+            show_bases: false
+            heading_level: 2
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true

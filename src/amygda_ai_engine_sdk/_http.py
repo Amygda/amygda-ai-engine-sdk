@@ -68,7 +68,7 @@ def parse_version(text: str) -> tuple[int, int, int]:
 
 
 def check_api_version(api_version: str) -> None:
-    """Raise :class:`CompatibilityError` unless ``api_version`` is one this SDK supports."""
+    """Raise ``CompatibilityError`` unless ``api_version`` is one this SDK supports."""
     try:
         found = parse_version(api_version)
     except ValueError:
@@ -295,7 +295,7 @@ class HttpTransport:
     ) -> httpx.Response:
         """Send one request and return the successful response.
 
-        Raises an :class:`ApiError` subclass for an error status. ``retry`` overrides the
+        Raises an ``ApiError`` subclass for an error status. ``retry`` overrides the
         default rule (GET/HEAD/DELETE are retried, other methods are not); callers pass
         ``retry=True`` only together with an ``Idempotency-Key``.
         """

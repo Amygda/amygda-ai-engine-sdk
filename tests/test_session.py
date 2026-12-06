@@ -496,7 +496,7 @@ def test_namespace_introspection(api, session, helpers, run_routes):
     assert namespace.schema("tune")["title"] == "TuneConfig"
     assert "tune" in dir(namespace) and "detect" in dir(namespace)
     assert namespace.tune.__name__ == "tune"
-    assert "Start here." in namespace.tune.__doc__ and "config_overrides" in namespace.tune.__doc__
+    assert "Args:" in namespace.tune.__doc__ and "n_trials:" in namespace.tune.__doc__
     assert namespace.describe("tune").startswith("change_detection.tune")
     assert namespace.describe("tune", as_dict=True)["operation"] == "tune"
     assert "Operations:" in namespace.describe()
@@ -505,6 +505,22 @@ def test_namespace_introspection(api, session, helpers, run_routes):
         "change_detection", "tune"
     )
     assert session.modules()[0].id == "change_detection"
+
+
+def test_modules_are_typed_classes(api, session, helpers, run_routes):
+    from amygda_ai_engine_sdk.modules import ChangeDetection, PrognosticsRul
+
+    assert isinstance(session.change_detection, ChangeDetection)
+    assert isinstance(session.prognostics.rul, PrognosticsRul)
+    session.change_detection.detect(helpers.DS, direction="positive", wait=False)
+    body = api.body()
+    assert body["operation"] == "detect" and body["config"] == {"direction": "positive"}
+    session.change_detection.detect(helpers.DS, {"pre_n": 20}, direction="negative", wait=False)
+    assert api.body()["config"] == {"pre_n": 20, "direction": "negative"}  # keywords win
+    session.change_detection.detect(helpers.DS, wait=False)
+    assert api.body()["config"] == {}  # nothing set: the server's defaults
+    with pytest.raises(TypeError, match="directon"):
+        session.change_detection.detect(helpers.DS, directon="positive")  # type: ignore[call-arg]
 
 
 def test_unknown_operation_lists_what_the_server_offers(session, run_routes):

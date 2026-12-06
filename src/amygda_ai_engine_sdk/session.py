@@ -1,6 +1,6 @@
 """Sessions and the module namespaces generated from the API's module list.
 
-A :class:`Session` is a private, temporary workspace on the server: datasets are loaded into
+A ``Session`` is a private, temporary workspace on the server: datasets are loaded into
 it once, runs are started against them, and deleting the session deletes everything. Each
 analytics module of the connected API appears as an attribute (``session.change_detection``)
 whose methods are the module's operations (``.tune(dataset, objective="recall")``).
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pandas as pd
 
@@ -49,6 +49,17 @@ from amygda_ai_engine_sdk.runs import (
 
 if TYPE_CHECKING:
     from amygda_ai_engine_sdk.client import Client
+    from amygda_ai_engine_sdk.modules import (
+        ChangeDetection,
+        DataUnderstanding,
+        Explainability,
+        FeatureIntelligence,
+        PatternSearch,
+        PrognosticsRct,
+        PrognosticsRul,
+        StateMapping,
+        Trendability,
+    )
 
 __all__ = ["ModuleNamespace", "PrognosticsNamespace", "Session"]
 
@@ -66,8 +77,8 @@ _URL_DRIVERS = {
 class Session:
     """A workspace on the server holding datasets, database connections and runs.
 
-    Create one with :meth:`Client.session` (deleted when closed) or re-attach with
-    :meth:`Client.get_session` (kept when closed). Typical use::
+    Create one with ``Client.session`` (deleted when closed) or re-attach with
+    ``Client.get_session`` (kept when closed). Typical use::
 
         with client.session(name="rail review") as session:
             dataset = session.upload("rail.csv")              # or a DataFrame
@@ -80,7 +91,7 @@ class Session:
         id: ``ses_…`` id. Persist it to re-attach from another process.
         name: the label given at creation.
         expires_at: when the server will delete the session if it stays idle.
-        keep: when ``False``, :meth:`close` (and leaving the ``with`` block) deletes the
+        keep: when ``False``, ``close`` (and leaving the ``with`` block) deletes the
             session on the server.
     """
 
@@ -107,7 +118,7 @@ class Session:
 
     @property
     def client(self) -> Client:
-        """The :class:`Client` this session belongs to."""
+        """The ``Client`` this session belongs to."""
         return self._client
 
     @property
@@ -184,13 +195,13 @@ class Session:
             mapping: which column is the timestamp, which the equipment id, and so on.
                 ``"auto"`` lets the server apply its own suggestion when it is confident
                 (check ``dataset.mapping_state == "confirmed"`` afterwards); a dict or
-                :class:`ColumnMapping` is applied as given; ``None`` uploads without mapping.
+                ``ColumnMapping`` is applied as given; ``None`` uploads without mapping.
             events: an events dataset (or its id) to link straight away.
             csv_options: ``delimiter``, ``encoding``, ``decimal``, ``quotechar``, ``skiprows``
                 for CSV files; delimiter and encoding are detected when absent.
 
         Returns:
-            The new :class:`Dataset`. Analytics need ``mapping_state == "confirmed"``.
+            The new ``Dataset``. Analytics need ``mapping_state == "confirmed"``.
 
         Raises:
             FileNotFoundError: the path does not exist.
@@ -209,8 +220,8 @@ class Session:
     ) -> Dataset:
         """Load a table of events (failures, maintenance) into the session.
 
-        Same as :meth:`upload` with ``kind="events"``; the mapping is an
-        :class:`EventsMapping` (event time, equipment, optional type and id). Link the result
+        Same as ``upload`` with ``kind="events"``; the mapping is an
+        ``EventsMapping`` (event time, equipment, optional type and id). Link the result
         to sensor data with ``dataset.link_events(events)``.
         """
         return self._upload(data, "events", name, mapping, None, csv_options)
@@ -401,9 +412,9 @@ class Session:
         Args:
             module: module id (``client.modules()`` lists them).
             operation: operation id within the module.
-            dataset: the :class:`Dataset` (or its id) to analyse; its mapping must be confirmed.
+            dataset: the ``Dataset`` (or its id) to analyse; its mapping must be confirmed.
                 Or a derived output of an earlier run, unsaved: ``result.derived_input(name)``.
-            config: a dict, a :class:`Suggestion` from ``suggest_config``, or ``None`` for the
+            config: a dict, a ``Suggestion`` from ``suggest_config``, or ``None`` for the
                 operation's defaults. ``describe(module, operation)`` documents the fields.
             events: ``UNSET`` (default) uses the events linked to the dataset; ``None`` runs
                 without events; a dataset uses that one for this run only.
@@ -412,8 +423,8 @@ class Session:
             name: a label for the run.
             save_derived: names of derived outputs to save as datasets when the run succeeds
                 (``"all"`` for every one); find them in ``result.run.saved_datasets``.
-            wait: ``True`` blocks until the run finishes and returns a :class:`Result`;
-                ``False`` returns the queued :class:`Run` at once.
+            wait: ``True`` blocks until the run finishes and returns a ``Result``;
+                ``False`` returns the queued ``Run`` at once.
             timeout: seconds to wait when ``wait=True`` (``None`` = no limit).
             progress: ``None`` shows one progress line in a terminal or notebook; ``False`` is
                 silent; ``True`` always shows it; a callable ``(fraction, message)`` is called
@@ -466,7 +477,7 @@ class Session:
         """Ask the server for a config suited to this dataset, with the reason for each choice.
 
         Call this before running: ``print(suggestion.explain())`` shows what was chosen and
-        why, and the suggestion can be passed as ``config`` to :meth:`run`.
+        why, and the suggestion can be passed as ``config`` to ``run``.
 
         Args:
             base_config: fields you have already decided; the suggestion keeps them.
@@ -489,7 +500,7 @@ class Session:
         """Check a config against the data without running anything.
 
         ``config=None`` validates the server's suggested config. A config that breaks its
-        schema raises :class:`ValidationError`; data problems come back as ``issues``.
+        schema raises ``ValidationError``; data problems come back as ``issues``.
         """
         body = self._config_body(module, operation, dataset, events, inputs)
         if config is not None:
@@ -534,13 +545,13 @@ class Session:
     # ------------------------------------------------------------- introspection
 
     def modules(self) -> list[ModuleInfo]:
-        """Shortcut for :meth:`Client.modules`."""
+        """Shortcut for ``Client.modules``."""
         return self._client.modules()
 
     def describe(
         self, module: str | None = None, operation: str | None = None, *, as_dict: bool = False
     ) -> str | dict[str, Any]:
-        """Shortcut for :meth:`Client.describe`: text (or a dict) about modules and operations."""
+        """Shortcut for ``Client.describe``: text (or a dict) about modules and operations."""
         if as_dict:
             return self._client.describe(module, operation, as_dict=True)
         return self._client.describe(module, operation)
@@ -550,43 +561,46 @@ class Session:
     def namespace(self, module: str) -> ModuleNamespace:
         """Return the namespace of a module by id (``"change_detection"``, ``"prognostics.rul"``)."""
         if module not in self._namespaces:
-            self._namespaces[module] = ModuleNamespace(self, self._client.module(module))
+            from amygda_ai_engine_sdk.modules import MODULE_CLASSES
+
+            cls = MODULE_CLASSES.get(module, ModuleNamespace)
+            self._namespaces[module] = cls(self, self._client.module(module))
         return self._namespaces[module]
 
     @property
-    def data_understanding(self) -> ModuleNamespace:
+    def data_understanding(self) -> DataUnderstanding:
         """Data quality: summary verdict, missing data, outliers, profile."""
-        return self.namespace("data_understanding")
+        return cast("DataUnderstanding", self.namespace("data_understanding"))
 
     @property
-    def change_detection(self) -> ModuleNamespace:
+    def change_detection(self) -> ChangeDetection:
         """When did an asset start behaving differently: tune, detect, alerts, change types."""
-        return self.namespace("change_detection")
+        return cast("ChangeDetection", self.namespace("change_detection"))
 
     @property
-    def state_mapping(self) -> ModuleNamespace:
+    def state_mapping(self) -> StateMapping:
         """Which operating states exist: embed and cluster the sensor data."""
-        return self.namespace("state_mapping")
+        return cast("StateMapping", self.namespace("state_mapping"))
 
     @property
-    def explainability(self) -> ModuleNamespace:
+    def explainability(self) -> Explainability:
         """Why the states differ: feature impact, correlations and distributions per state."""
-        return self.namespace("explainability")
+        return cast("Explainability", self.namespace("explainability"))
 
     @property
-    def feature_intelligence(self) -> ModuleNamespace:
+    def feature_intelligence(self) -> FeatureIntelligence:
         """Which features carry the same information: grouping, relationships, selection."""
-        return self.namespace("feature_intelligence")
+        return cast("FeatureIntelligence", self.namespace("feature_intelligence"))
 
     @property
-    def trendability(self) -> ModuleNamespace:
+    def trendability(self) -> Trendability:
         """Which features trend towards failure: label cycles, rank features."""
-        return self.namespace("trendability")
+        return cast("Trendability", self.namespace("trendability"))
 
     @property
-    def pattern_search(self) -> ModuleNamespace:
+    def pattern_search(self) -> PatternSearch:
         """Where else does a pattern occur: search a window across the fleet."""
-        return self.namespace("pattern_search")
+        return cast("PatternSearch", self.namespace("pattern_search"))
 
     @property
     def prognostics(self) -> PrognosticsNamespace:
@@ -613,12 +627,12 @@ class ModuleNamespace:
     Every operation the server lists is a method: ``namespace.<operation>(dataset,
     config=None, *, events=UNSET, inputs=None, seed=42, name=None, save_derived=None,
     wait=True, timeout=None, progress=None, **config_overrides)`` returning a
-    :class:`Result` (or a :class:`Run` with ``wait=False``). ``help(namespace.<operation>)``
+    ``Result`` (or a ``Run`` with ``wait=False``). ``help(namespace.<operation>)``
     and ``namespace.describe("<operation>")`` show the operation's own documentation, taken
     from the server.
 
     Attributes:
-        info: the module's :class:`ModuleInfo` as described by the server.
+        info: the module's ``ModuleInfo`` as described by the server.
         operations: operation ids in the server's order.
     """
 
@@ -653,7 +667,7 @@ class ModuleNamespace:
     ) -> str | dict[str, Any]:
         """Describe the module, or one of its operations, as text or as a dict.
 
-        See :meth:`Client.describe` for the content.
+        See ``Client.describe`` for the content.
         """
         if operation is not None:
             self._operation(operation)
@@ -698,7 +712,7 @@ class ModuleNamespace:
         config: dict[str, Any] | Suggestion | None = None,
         **kwargs: Any,
     ) -> Result | Run:
-        """Run ``operation``; same arguments as :meth:`Session.run` without the module."""
+        """Run ``operation``; same arguments as ``Session.run`` without the module."""
         self._operation(operation)
         return self._session.run(self.info.id, operation, dataset, config, **kwargs)
 
@@ -734,7 +748,7 @@ class PrognosticsNamespace:
     """A group of modules sharing an id prefix: ``session.prognostics.rul`` is ``prognostics.rul``.
 
     Attributes are resolved against the API's module list, so ``.rul`` and ``.rct`` are
-    :class:`ModuleNamespace` objects for the modules ``prognostics.rul`` and ``prognostics.rct``.
+    ``ModuleNamespace`` objects for the modules ``prognostics.rul`` and ``prognostics.rct``.
     """
 
     def __init__(self, session: Session, prefix: str) -> None:
@@ -750,14 +764,14 @@ class PrognosticsNamespace:
         ]
 
     @property
-    def rul(self) -> ModuleNamespace:
+    def rul(self) -> PrognosticsRul:
         """Remaining useful life: forecast when a feature reaches a threshold."""
-        return self._session.namespace(f"{self._prefix}.rul")
+        return cast("PrognosticsRul", self._session.namespace(f"{self._prefix}.rul"))
 
     @property
-    def rct(self) -> ModuleNamespace:
+    def rct(self) -> PrognosticsRct:
         """Remaining cycle time forecasts."""
-        return self._session.namespace(f"{self._prefix}.rct")
+        return cast("PrognosticsRct", self._session.namespace(f"{self._prefix}.rct"))
 
     def __getattr__(self, name: str) -> ModuleNamespace:
         if name.startswith("_"):

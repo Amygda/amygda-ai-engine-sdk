@@ -1,8 +1,8 @@
-"""The :class:`Client`: entry point of the SDK.
+"""The ``Client``: entry point of the SDK.
 
 A client holds the connection settings (API key, base URL, time-outs, retries) and gives
 access to everything that is not tied to one session: health and version checks, module
-discovery and the list of sessions. All analytics happen inside a :class:`Session`
+discovery and the list of sessions. All analytics happen inside a ``Session``
 (``client.session()``).
 """
 
@@ -51,8 +51,8 @@ class Client:
 
     Args:
         api_key: the API key. Falls back to the ``AIENGINE_API_KEY`` environment variable.
-            Without a key only :meth:`health` and :meth:`wait_until_ready` work; every other
-            call raises :class:`~amygda_ai_engine_sdk.ConfigurationError` before any request.
+            Without a key only ``health`` and ``wait_until_ready`` work; every other
+            call raises ``amygda_ai_engine_sdk.ConfigurationError`` before any request.
         base_url: address of your own installation, e.g. ``http://localhost:8000``. Falls back
             to ``AIENGINE_BASE_URL`` and then to the Amygda cloud.
         timeout: seconds for ordinary requests. ``None`` reads ``AIENGINE_TIMEOUT``
@@ -116,7 +116,7 @@ class Client:
             timeout: seconds to wait before giving up.
 
         Returns:
-            The :class:`~amygda_ai_engine_sdk.models.Health` of the ready API.
+            The ``amygda_ai_engine_sdk.models.Health`` of the ready API.
 
         Raises:
             TimeoutError: the API did not become ready in time (the message says why).
@@ -305,7 +305,7 @@ class Client:
             ttl_hours: idle time after which the server deletes the session (the server
                 clamps it to its limits; default 24 h). Every call on the session resets it.
             keep: do not delete the session when it is closed. Use this when another process
-                will re-attach with :meth:`get_session` (agents that run one call per process).
+                will re-attach with ``get_session`` (agents that run one call per process).
             metadata: up to 16 short string pairs stored with the session, never interpreted.
         """
         body: dict[str, Any] = {
@@ -374,7 +374,7 @@ class Client:
 
 
 def _check_sdk_version(min_sdk_version: str | None) -> None:
-    """Raise :class:`CompatibilityError` when the API requires a newer SDK than this one."""
+    """Raise ``CompatibilityError`` when the API requires a newer SDK than this one."""
     if not min_sdk_version or __version__.startswith("0.0.0+"):
         return
     try:

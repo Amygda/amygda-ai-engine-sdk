@@ -4,6 +4,9 @@ Analyse industrial equipment sensor data from Python, or let your AI coding agen
 check data quality, detect changes, find operating states and what drives them, pick the
 sensors that matter, search for past patterns, and forecast remaining useful life.
 
+**Documentation: <https://amygda.github.io/amygda-ai-engine-sdk/>**: a guide, every analysis
+with its settings and results, and a reference for every class.
+
 ## Install
 
 ```bash

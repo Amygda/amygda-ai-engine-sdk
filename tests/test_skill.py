@@ -43,6 +43,7 @@ from amygda_ai_engine_sdk import (
     Validation,
     cli,
 )
+from amygda_ai_engine_sdk.modules import MODULE_CLASSES
 
 SKILL_DIR = Path(amygda_ai_engine_sdk.__file__).parent / "skill" / cli.SKILL_NAME
 CATALOG_PATH = SKILL_DIR / "references" / "catalog.json"
@@ -150,7 +151,8 @@ def test_catalog_covers_every_session_namespace() -> None:
         name
         for name, member in inspect.getmembers(Session)
         if isinstance(member, property)
-        and "Namespace" in str(inspect.signature(member.fget).return_annotation)  # type: ignore[arg-type]
+        and str(inspect.signature(member.fget).return_annotation)  # type: ignore[arg-type]
+        in {"PrognosticsNamespace", *(cls.__name__ for cls in MODULE_CLASSES.values())}
     }
     assert declared == {module.split(".")[0] for module in modules}
     for module, info in modules.items():

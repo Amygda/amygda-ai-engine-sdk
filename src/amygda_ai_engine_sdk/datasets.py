@@ -1,8 +1,8 @@
 """Dataset and database-connection handles.
 
-A :class:`Dataset` is a table living in a session on the server; the object here is a handle
+A ``Dataset`` is a table living in a session on the server; the object here is a handle
 with its metadata and methods to map its columns, look at it and download it. A
-:class:`Connection` is a read-only database connection from which datasets can be loaded.
+``Connection`` is a read-only database connection from which datasets can be loaded.
 """
 
 from __future__ import annotations
@@ -55,12 +55,12 @@ class Dataset:
         state: ``"loading"``, ``"ready"`` or ``"failed"``.
         rows: number of raw rows.
         columns: raw columns with dtype, role and canonical name (empty on handles that came
-            from ``session.datasets()``; call :meth:`refresh`).
+            from ``session.datasets()``; call ``refresh``).
         mapping: the stored (or suggested) column mapping.
         mapping_state: ``"unmapped"``, ``"suggested"`` or ``"confirmed"``. Analytics need
             ``"confirmed"``.
         features: numeric feature columns of the mapped dataset.
-        equipment_ids: equipment ids present (at most 1000; use :meth:`values` for more).
+        equipment_ids: equipment ids present (at most 1000; use ``values`` for more).
         time_range: first and last timestamp, or ``None`` before mapping.
         fingerprint: hash of the mapped data, recorded in the provenance of every result.
         derived_role: for derived datasets, what they contain (``change_scores``,
@@ -261,7 +261,7 @@ class Dataset:
         """Return the time series of up to 20 features of one equipment (decimated for plotting).
 
         The frame has a ``timestamp`` column and one column per feature. For the complete
-        data use :meth:`to_frame`.
+        data use ``to_frame``.
         """
         params = {
             "equipment_id": equipment_id,
@@ -385,11 +385,13 @@ class Connection:
             kind: ``"timeseries"`` or ``"events"``.
             schema: database schema of the table.
             columns: load only these columns.
-            time_column, start, end: load only rows whose ``time_column`` is in the range.
+            time_column: column to filter on with ``start`` and ``end``.
+            start: load only rows from this time on.
+            end: load only rows up to this time.
             where: extra filters: ``[{"column": "site", "op": "in", "value": ["a", "b"]}]``
                 with ops ``eq, ne, in, gt, ge, lt, le``.
             row_limit: stop after this many rows (the server has its own cap).
-            mapping: as in :meth:`Session.upload`.
+            mapping: as in ``Session.upload``.
             wait: block until the load has finished (it runs in the background).
             timeout: seconds to wait when ``wait=True``.
 

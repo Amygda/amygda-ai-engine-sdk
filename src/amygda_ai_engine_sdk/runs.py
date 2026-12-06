@@ -1,7 +1,7 @@
 """Runs and their results.
 
-Starting an operation creates a :class:`Run` on the server. ``Run.wait`` blocks until it
-finishes and returns a :class:`Result`: the headline ``summary``, result tables as DataFrames,
+Starting an operation creates a ``Run`` on the server. ``Run.wait`` blocks until it
+finishes and returns a ``Result``: the headline ``summary``, result tables as DataFrames,
 charts, the resolved ``config`` and the ``provenance`` needed to reproduce every number.
 """
 
@@ -62,7 +62,7 @@ _BAR_WIDTH = 24
 class Suggestion(Model):
     """A config proposed by the server for one operation on one dataset.
 
-    Pass it as ``config`` to the operation; print :meth:`explain` to see why each value was
+    Pass it as ``config`` to the operation; print ``explain`` to see why each value was
     chosen.
 
     Attributes:
@@ -113,7 +113,7 @@ class Validation(Model):
     resolved_config: dict[str, Any] = Field(default_factory=dict)
 
     def raise_for_errors(self) -> None:
-        """Raise :class:`ValidationError` listing the issues when ``ok`` is false."""
+        """Raise ``ValidationError`` listing the issues when ``ok`` is false."""
         if self.ok:
             return
         errors = [issue for issue in self.issues if issue.severity == "error"]
@@ -129,7 +129,7 @@ class Validation(Model):
 class DerivedInput:
     """A derived output of a finished run, used as the data of another run without saving it.
 
-    Get one with :meth:`Result.derived_input` and pass it where a dataset goes, e.g.
+    Get one with ``Result.derived_input`` and pass it where a dataset goes, e.g.
     ``session.state_mapping.recluster(result.derived_input("state_labels"), min_cluster_size=20)``.
     """
 
@@ -253,7 +253,7 @@ class Run:
         poll_interval: float = 1.0,
         progress: ProgressArg = None,
     ) -> Result:
-        """Block until the run finishes and return its :class:`Result`.
+        """Block until the run finishes and return its ``Result``.
 
         Args:
             timeout: seconds to wait; ``None`` waits as long as it takes.
@@ -333,7 +333,7 @@ class Run:
             return self.refresh()
 
     def result(self) -> Result:
-        """Return the :class:`Result` of a succeeded run.
+        """Return the ``Result`` of a succeeded run.
 
         Raises:
             ConflictError: the run has not succeeded (``error.details["state"]`` says where it is).
@@ -355,16 +355,16 @@ class Result:
     """What a succeeded run produced.
 
     Attributes:
-        run: the :class:`Run`.
+        run: the ``Run``.
         summary: headline findings as a flat dict (keys are listed by ``describe``).
         config: the resolved config that produced this result (defaults filled in).
         provenance: seed, data fingerprint, library versions, timings.
         warnings: what a careful analyst should know. **Read these before interpreting.**
         diagnostics: ``{"warnings": [...], "info": {...}}`` as returned by the API.
         table_names: names of the result tables, in the operation's declared order.
-        charts: chart specifications (render with :meth:`plot`).
-        derived: derived datasets that can be saved with :meth:`save_derived`.
-        artifacts: files the run produced (fetch with :meth:`artifact`).
+        charts: chart specifications (render with ``plot``).
+        derived: derived datasets that can be saved with ``save_derived``.
+        artifacts: files the run produced (fetch with ``artifact``).
     """
 
     def __init__(self, run: Run, data: dict[str, Any]) -> None:
@@ -505,7 +505,7 @@ class Result:
             name: which derived output; may be omitted when the result has exactly one.
 
         The other run reads the output from this run's result, so this run must not be deleted
-        while it is queued or running. Use :meth:`save_derived` to keep the output as a dataset.
+        while it is queued or running. Use ``save_derived`` to keep the output as a dataset.
         """
         if name is None:
             if len(self.derived) != 1:
