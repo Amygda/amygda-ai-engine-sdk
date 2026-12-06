@@ -2,7 +2,7 @@
 
 Modules `state_mapping` (find states) then `explainability` (explain them). State mapping lays
 a balanced sample of readings out on a 2-D (or 3-D) UMAP map and cuts it into states with
-HDBSCAN; only the sampled rows get a state. Events are not used.
+HDBSCAN; every other row then takes the state of its nearest sampled rows. Events are not used.
 
 ```
 state_mapping.optimise --save state_labels--> explainability.cluster_overview
@@ -28,7 +28,7 @@ print(suggestion.explain())
 check = session.state_mapping.validate("optimise", dataset, suggestion, max_rows=2000)
 print(check.ok, [str(issue) for issue in check.issues])
 run = session.state_mapping.optimise(dataset, suggestion, max_rows=2000, wait=False)
-result = run.wait(progress=False)
+result = run.wait(progress=aie_log.progress("states"))
 for issue in result.warnings:
     print(issue)
 print(result.summary["n_clusters"], result.summary["noise_pct"], result.summary["score"])
@@ -93,12 +93,21 @@ long. A `score` (0-1) compares maps of the same data only.
   "high flow, high pressure" = high load) and say that the naming is your interpretation.
 - `states_over_time` (chart) shows when each asset was in which state; use it to answer "when".
 
+## Primary chart
+
+Show `state_map` (`aie_log.figure(result, "state_map")`); when the question is about when or
+how long, show `states_over_time` as a fleet figure instead (`aie_log.fleet_figure(result,
+"states_over_time")`). For explainability, show `feature_importance`.
+
 ## What to tell the user
 
-How many states, how distinct, how much noise, what characterises each (top features with
-direction), when assets are in each state, caveats from warnings, and run ids. Offer: change
-detection on the signals that define an unusual state, pattern search for an episode, or
-feature selection if states are driven by redundant sensors.
+Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+
+- Headline: how many states, and what sets each apart (top features with direction).
+- Bullets: how distinct and stable they are (score, noise share, stability when checked); when
+  assets are in each state; a warning only if it changes the conclusion.
+- Closing question, one recommendation: change detection on the signals of an unusual state,
+  pattern search for an episode, or feature selection if redundant sensors drive the states.
 
 ## Every row, stability and trust
 

@@ -607,6 +607,15 @@ class FakeClient:
         return f"session:{session_id}"
 
 
+class NotFoundError(Exception):
+    """Stands in for the SDK's error (aie_log matches it by name)."""
+
+
+class GoneClient:
+    def get_session(self, session_id: str) -> str:
+        raise NotFoundError(session_id)
+
+
 def test_aie_log_state_and_attach(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "work"))
     aie_log = load_aie_log()
@@ -646,6 +655,104 @@ def test_aie_log_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys:
     assert aie_log._main(["show", "run_1"]) == 0
     assert '"question": "when?"' in capsys.readouterr().out
     assert aie_log._main(["show", "nope"]) == 1
+
+
+def test_aie_log_ended_session_says_how_to_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    aie_log.save_state(FakeSession(), fleet="ds_1")
+    with pytest.raises(aie_log.SessionEnded, match="Start a new session"):
+        aie_log.attach(GoneClient())
+    aie_log.source("fleet", sample="rail")
+    with pytest.raises(aie_log.SessionEnded, match=r"aie_log.rebuild\(client\)"):
+        aie_log.attach(GoneClient())
+
+
+class ChainResult(FakeResult):
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.data = data
+
+    def to_dict(self) -> dict[str, Any]:
+        return self.data
+
+
+def test_aie_log_writes_a_standalone_rerun_script(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    aie_log.save_state(FakeSession(), fleet="ds_1", failures="ds_2", labelled="ds_3")
+    aie_log.source("failures", upload_events="failures.csv")
+    aie_log.source("fleet", upload="pumps.csv", mapping={"timestamp": "t"}, events="failures")
+    common = {"provenance": {"seed": 7}, "summary": {}}
+    aie_log.record(
+        ChainResult(
+            {
+                **common,
+                "run_id": "run_1",
+                "module": "state_mapping",
+                "operation": "optimise",
+                "dataset_id": "ds_1",
+                "config": {"max_rows": 1800},
+                "saved_datasets": {"state_labels": "ds_3"},
+            }
+        ),
+        question="which states?",
+    )
+    aie_log.record(
+        ChainResult({**common, "run_id": "run_x", "module": "m", "operation": "o"}),
+        question="a discarded trial",
+        in_rerun=False,
+    )
+    aie_log.record(
+        ChainResult(
+            {
+                **common,
+                "run_id": "run_2",
+                "module": "explainability",
+                "operation": "feature_impact",
+                "dataset_id": "ds_3",
+                "events_dataset_id": "ds_2",
+                "config": {},
+            }
+        ),
+        question="what drives them?",
+    )
+    script = (tmp_path / "rerun.py").read_text()
+    compile(script, "rerun.py", "exec")
+    assert "session.upload('pumps.csv', name='fleet')" in script
+    assert "data['fleet'].set_mapping(**{'timestamp': 't'})" in script
+    assert "data['fleet'].link_events(data['failures'])" in script
+    assert "save_derived=['state_labels']" in script and "seed=7" in script
+    assert "data['labelled'] = session.dataset(result.saved_datasets['state_labels'])" in script
+    assert "    data['labelled'],\n" in script and "events=data['failures']" in script
+    assert "discarded" not in script and "ses_1" not in script and "ds_1" not in script
+
+
+def test_aie_log_progress_prints_changes_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    show = load_aie_log().progress("states")
+    show(0.0, "queued")
+    show(0.0, "queued")
+    show(0.456, "trial 9 of 20")
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2 and lines[1].startswith("states   46 %  0:00  trial 9 of 20")
+
+
+def test_aie_log_imports_on_the_oldest_supported_python() -> None:
+    """The SDK supports Python 3.10; the helper must import there (no datetime.UTC)."""
+    tree = ast.parse((SKILL_DIR / "scripts" / "aie_log.py").read_text())
+    names = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "datetime"
+        for alias in node.names
+    }
+    assert "UTC" not in names
 
 
 # ===================================================================== notebooks
@@ -759,3 +866,36 @@ if __name__ == "__main__":  # pragma: no cover - maintenance entry point
     CATALOG_PATH.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {CATALOG_PATH} ({len(data['modules'])} modules)")
     sys.exit(0)
+
+
+def test_aie_log_fleet_figure_and_review_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    go = pytest.importorskip("plotly.graph_objects")
+    import pandas as pd
+
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+
+    class Chart:
+        table = "series"
+
+    class PlotResult:
+        run = FakeRun()
+
+        def chart(self, chart_id: str) -> Chart:
+            return Chart()
+
+        def table(self, name: str) -> pd.DataFrame:
+            return pd.DataFrame({"equipment_id": ["p2", "p1", "p2"]})
+
+        def plot(self, chart_id: str, **facets: Any) -> Any:
+            return go.Figure(go.Scatter(y=[1, 2], name=facets["equipment_id"]))
+
+    fleet = aie_log.fleet_figure(PlotResult(), "confidence_series")
+    html = fleet.read_text()
+    assert fleet.name == "run_1_confidence_series_fleet.html"
+    assert html.count("plotly-graph-div") == 2 and html.index("p1") < html.index("p2")
+    page = aie_log.review_page("Review", [("Changes", fleet)])
+    assert "<h2>Changes</h2>" in page.read_text()
+    assert "src='run_1_confidence_series_fleet.html'" in page.read_text()

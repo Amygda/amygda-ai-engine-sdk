@@ -67,11 +67,20 @@ matches on differently sampled assets are less reliable.
 - Check what happened after each match (events, changes, states) before suggesting it is the
   same situation; that is a new question, answered by other modules.
 
+## Primary chart
+
+Show `match_overlay` (`aie_log.figure(result, "match_overlay")`): the query and its best matches
+on one axis.
+
 ## What to tell the user
 
-The query (equipment, window, signals), the top matches with dates and relative scores, which
-signals match best, caveats (sampling, method) and run ids. Offer: change detection around the
-matches, or check events after each match.
+Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+
+- Headline: the best match (equipment and dates) and how close it is.
+- Bullets: the next matches; which signals match best; caveats (sampling, method) only if they
+  change the conclusion.
+- Closing question, one recommendation: change detection around the matches, or a check of
+  the events after each match.
 
 ## What happened next
 

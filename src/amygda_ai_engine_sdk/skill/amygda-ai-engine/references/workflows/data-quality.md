@@ -78,11 +78,19 @@ profile.table("alerts")  # constant columns, skew, highly correlated pairs, dupl
 - `rows_dropped_unparsed_timestamp` and `duplicates_dropped` show what the mapping removed;
   non-zero values deserve a sentence in the report.
 
+## Primary chart
+
+Data quality runs silently before the user's question (see the intake in `../../SKILL.md`). Show no
+chart unless the user asked about quality or the verdict is `poor`; then show `fitness`
+(`aie_log.figure(result, "fitness")`), which says what each analysis can use.
+
 ## What to tell the user
 
-The verdict, the ratings with their percentages, the worst features/equipment, what (if
-anything) to exclude from later analysis and why, and the run ids. Suggest the next workflow
-that answers their actual question.
+One line by default: the verdict and the one issue that matters most for the planned analysis
+(for example "Data is acceptable; vibration is 40 % empty, so it is left out."). When the user
+asked about quality, or the verdict is `poor`: keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question. The bullets are the worst
+ratings with their percentages and what to exclude; the question proposes the workflow that
+answers their actual question.
 
 ## Before choosing a module
 

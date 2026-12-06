@@ -347,6 +347,15 @@ def test_result_plot_fetches_the_tables_the_chart_reads(api, result, helpers, pa
     assert result.plot().layout.title.text.startswith("Change detection")  # first chart by default
 
 
+def test_saved_datasets_on_the_result(result):
+    assert result.saved_datasets == {}
+    # saved by the server because the run was submitted with save_derived=[...]
+    result.derived["change_scores"].saved_dataset_id = "ds_server"
+    assert result.saved_datasets == {"change_scores": "ds_server"}
+    assert result.to_dict()["saved_datasets"] == {"change_scores": "ds_server"}
+    assert result.to_dict()["dataset_id"] == result.run.dataset_id
+
+
 def test_save_derived(api, result, session, helpers, path):
     saved = dict(
         helpers.load("dataset"), id="ds_scores", origin="derived", derived_role="change_scores"
@@ -357,6 +366,7 @@ def test_save_derived(api, result, session, helpers, path):
     assert api.body() == {"name": None}
     assert result.run.saved_datasets == {"change_scores": "ds_scores"}
     assert result.derived["change_scores"].saved_dataset_id == "ds_scores"
+    assert result.saved_datasets == {"change_scores": "ds_scores"}
     result.save_derived("change_scores", as_name="scores v2")
     assert api.body() == {"name": "scores v2"}
     with pytest.raises(KeyError, match="Derived outputs: change_scores"):

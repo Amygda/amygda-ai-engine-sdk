@@ -90,12 +90,21 @@ Check `scores_by_unit` and `scores_by_cutoff`: a trend carried by one asset or o
 weak evidence. With few events, say how many run-ups the ranking rests on
 (`event_segments_valid`).
 
+## Primary chart
+
+Show `dendrogram` for redundant sensors (`group_features`), `trendability_scores` for trend
+towards failure (`rank_features`), and `selection` for `select_features`.
+
 ## What to tell the user
 
-Groups of redundant sensors and the recommended one per group; trending sensors with score,
-direction and how consistent they are across assets; how many events/run-ups support it; run
-ids. Offer: change detection or prognostics on the top trending sensor; state mapping on the
-reduced dataset.
+Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+
+- Headline: the groups of redundant sensors and the one to keep from each, or the sensor that
+  trends best towards failure with its score.
+- Bullets: direction and how consistent the trend is across assets; how many events or run-ups
+  support it; a warning only if it changes the conclusion.
+- Closing question, one recommendation: change detection or prognostics on the top trending
+  sensor, or state mapping on the reduced set.
 
 ## Trust checks
 

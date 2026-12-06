@@ -68,16 +68,48 @@ column, no events, too few rows) and includes an `estimated_runtime` note: a run
 hours is a reason to lower `max_rows` / `n_trials` before starting, and to tell the user.
 A malformed config (unknown field, value out of bounds) raises `ValidationError` instead.
 
-For minute-scale runs use `wait=False` and poll:
+For minute-scale runs use `wait=False`, then wait with a progress line:
 
 ```python
 run = session.state_mapping.optimise(dataset, states_suggestion, n_trials=50, wait=False)
 aie_log.save_state(session)  # the run id is also recoverable with session.runs()
-result = run.wait(timeout=1800, progress=False)
+result = run.wait(timeout=1800, progress=aie_log.progress("states"))
 ```
+
+`aie_log.progress(label)` prints the step name, the percentage the server reports, the elapsed
+time and the server's message, one flushed line per change, so the user sees the run moving.
+Never pass `progress=False`.
 
 From a later process: `run = session.get_run(run_id)`, `run.refresh().state`, `run.wait()`,
 `run.cancel()`. `session.runs(module="state_mapping")` lists runs and their states.
+
+### Speed
+
+- **Start independent runs together.** Runs that do not need each other's output (the four
+  explanation runs on one set of state labels; `cluster_change_types` for several features)
+  go in at once with `wait=False`, then are waited on in turn. Stay within the key's limit,
+  `client.me().limits.max_concurrent_runs` (example below).
+- **Quick pass first.** Run the suggested sample size without stability repeats
+  (`stability_runs=0`) and enlarge only when a warning asks for it (for example
+  `sample_is_small_share` or `states_unstable`); say so when you do.
+- **One process for a session of work** where your environment allows it (a notebook kernel
+  or one long-lived Python process), instead of a new process per step. When you do run one
+  script per step, start it with `aie_log.attach(client)`.
+- **Scripts you write print a line per step** (`print(..., flush=True)`) so progress shows as
+  it happens. Never pipe their output through `tail` or `head`: that hides progress until the
+  end and can hide the error.
+
+```python
+limit = client.me().limits.max_concurrent_runs or 2
+features = ["temperature", "pressure", "vibration", "flow"]
+results = []
+for start in range(0, len(features), limit):
+    batch = [
+        session.change_detection.cluster_change_types(scores, feature=name, wait=False)
+        for name in features[start : start + limit]
+    ]
+    results += [run.wait(progress=aie_log.progress("shapes")) for run in batch]
+```
 
 ## 5. Read the result
 
@@ -101,7 +133,7 @@ chart only displays ai-engine's numbers; it is not analysis outside ai-engine.
 
 Derived datasets chain modules together: pass `save_derived=["change_scores"]` to the run, or
 call `result.save_derived("change_scores")` afterwards; either returns or records a new
-dataset in the session (`result.run.saved_datasets` maps names to ids). Save the id with
+dataset in the session (`result.saved_datasets` maps names to ids). Save the id with
 `aie_log.save_state(session, scores=derived_dataset)`.
 
 ## 6. Record the run
@@ -137,11 +169,14 @@ changed from the suggestion (and flags changes without a reason), summary, warni
   tens of trials the chosen settings can differ by seed.
 - `result.to_dict()` is a JSON-safe record of a result (no table rows). An earlier run's result:
   `session.get_run(run_id).result()`.
-- **Before the session is deleted**, write one standalone script that rebuilds the whole
-  analysis in a fresh session: load or upload the data (`load_sample`, `upload`, the connector
-  query), then every step with its final, fixed config and seed. `result.reproduce()` scripts
-  name the session and dataset ids, so they stop working once the session is gone. Run the
-  standalone script once and confirm it gives the same numbers; give the user its path.
+- **`aie-work/rerun.py` rebuilds the whole analysis in a new session.** `aie_log` rewrites it
+  after the first recorded run and after every step: it loads the data the way you told
+  `aie_log.source()` (upload, sample, or a database load), links events, then runs every
+  recorded step with its final config and seed, chaining saved derived datasets. Record a
+  discarded trial with `in_rerun=False` to leave it out. `result.reproduce()` scripts name the
+  session and dataset ids, so they stop working once the session is gone; `rerun.py` does not.
+  Before the session is deleted, run `rerun.py` once, confirm it gives the same numbers, and
+  give the user its path.
 
 ## Stepping outside ai-engine
 

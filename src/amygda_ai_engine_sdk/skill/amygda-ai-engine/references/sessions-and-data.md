@@ -31,6 +31,13 @@ session = aie_log.attach(client)  # get_session(saved id), keep=True
 dataset = aie_log.dataset(session, "fleet")
 ```
 
+`attach` checks the session is still there. If it has ended (idle past its TTL, deleted, or
+created with another API key), it raises `aie_log.SessionEnded`: its data is gone. Tell the
+user in one line and offer to rebuild it; `aie_log.rebuild(client)` runs `aie-work/rerun.py`
+in a new session and points the saved labels at the rebuilt datasets. An `aie-work/` folder
+left from an earlier day is the usual cause: check `python aie_log.py state` before reusing
+one.
+
 - `client.sessions()` lists this key's sessions; reuse one the user names instead of creating a
   new one. Keys have a session limit (`client.me().limits`).
 - `session.touch()` extends the idle TTL; `session.refresh()` reloads it.
@@ -50,7 +57,14 @@ dataset = session.upload(frame, name="fleet")  # a pandas DataFrame (sent as Par
 events = session.upload_events("failures.csv", name="failures")
 dataset = dataset.link_events(events)
 aie_log.save_state(session, fleet=dataset, failures=events)
+aie_log.source("failures", upload_events="failures.csv")
+aie_log.source("fleet", upload="pumps.csv", mapping=MAPPING, events="failures")
 ```
+
+`aie_log.source` records how each dataset was made, so `aie-work/rerun.py` can make it again
+in a new session; call it for every dataset you create. `mapping` is what you passed to
+`set_mapping` (leave it out when the suggested mapping was used as it is). For a DataFrame you
+built, save it to a file first and give that path.
 
 - Excel is not accepted: read it with pandas and upload the DataFrame. Reading or reshaping a
   file is preparation, not analysis; still tell the user what you changed (dropped rows,
@@ -86,6 +100,10 @@ dataset = connection.load(
 - An administrator may have registered named connections: `policy.named` lists them and
   `session.connection("named:<name>")` uses one without credentials.
 - `connection.load(query="SELECT ...")` loads the result of a query; `row_limit=` caps rows.
+- For `rerun.py`, give the load as code that reads the password from the environment:
+  `aie_log.source("fleet", code=LOAD_CODE)`, where `LOAD_CODE` holds the `session.connect`
+  and `connection.load` lines with `password=os.environ["HISTORIAN_PASSWORD"]` and assigns
+  `data["fleet"]`.
 
 ## Column mapping
 

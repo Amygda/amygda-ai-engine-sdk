@@ -46,8 +46,8 @@ def test_dataset_attributes(dataset, helpers):
     assert dataset.features == ["engine_speed", "fuel_pressure_absolute"]
     assert dataset.equipment_ids == ["car_1_1", "car_1_2", "car_1_3", "car_1_4"]
     assert dataset.time_range == (
-        datetime(2024, 6, 1, tzinfo=timezone.utc),  # noqa: UP017
-        datetime(2024, 10, 25, tzinfo=timezone.utc),  # noqa: UP017
+        datetime(2024, 6, 1, tzinfo=timezone.utc),
+        datetime(2024, 10, 25, tzinfo=timezone.utc),
     )
     assert dataset.fingerprint == "sha256:3b1f0c"
     assert dataset.derived_role is None and dataset.events is None and dataset.error is None

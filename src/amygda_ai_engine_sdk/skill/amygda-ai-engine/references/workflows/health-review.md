@@ -37,9 +37,19 @@ usable = columns.loc[
 groups = session.feature_intelligence.group_features(dataset, features=usable)
 keep = groups.summary["recommended_features"]
 
-states = session.state_mapping.optimise(dataset, features=keep, wait=False).wait(progress=False)
+states = session.state_mapping.optimise(dataset, features=keep, progress=aie_log.progress("states"))
 labels = states.save_derived("state_labels")
-impact = session.explainability.feature_impact(labels)
+# The four explanations are independent: start them together, then wait for each.
+explain = session.explainability
+runs = [
+    explain.cluster_overview(labels, wait=False),
+    explain.feature_impact(labels, wait=False),
+    explain.cluster_correlations(labels, wait=False),
+    explain.distributions(labels, wait=False),
+]
+overview, impact, correlations, distributions = [
+    run.wait(progress=aie_log.progress(run.operation)) for run in runs
+]
 
 tuned = session.change_detection.tune(
     dataset, features=keep[:3], objective="f1", save_derived=["change_scores"]
@@ -65,6 +75,27 @@ The threshold (5.0 above) stands for the real limit the user gave you.
   switch is operation, not degradation). Compare change dates with `states_over_time`.
 - Which signal was forecast and why (trendability rank, physical meaning, user's limit).
 - Where evidence is thin: few events, short history, small states, unreliable forecasts.
+
+## Charts
+
+Save each step's primary chart as it runs (each workflow names it; use
+`aie_log.fleet_figure` for fleet charts), then collect them in order for the write-up:
+
+```python
+page = aie_log.review_page(
+    "Fleet health review",
+    [
+        ("Data quality", aie_log.figure(quality, "fitness")),
+        ("Operating states", aie_log.figure(states, "state_map")),
+        ("What drives each state", aie_log.figure(impact, "feature_importance")),
+        ("Changes per pump", aie_log.fleet_figure(tuned, "confidence_series")),
+        ("Remaining life", aie_log.figure(rul, "rul_by_equipment")),
+    ],
+)
+```
+
+Give the user the page's path with the report. In chat, show one chart per answer, as
+everywhere else.
 
 ## Output
 

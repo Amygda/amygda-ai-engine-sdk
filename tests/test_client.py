@@ -63,9 +63,9 @@ def test_me_and_usage(api, client, helpers):
     me = client.me()
     assert me.key_prefix == "aie_Zk3q9d2L"
     assert me.limits.max_upload_mb == 512
-    usage = client.usage(datetime(2026, 11, 1, tzinfo=timezone.utc), "2026-12-01T00:00:00Z", "day")  # noqa: UP017
+    usage = client.usage(datetime(2026, 11, 1, tzinfo=timezone.utc), "2026-12-01T00:00:00Z", "day")
     assert usage.totals["runs"] == 37
-    assert usage.start == datetime(2026, 11, 1, tzinfo=timezone.utc)  # noqa: UP017
+    assert usage.start == datetime(2026, 11, 1, tzinfo=timezone.utc)
     params = api.last().url.params
     assert params["from"] == "2026-11-01T00:00:00Z"
     assert params["to"] == "2026-12-01T00:00:00Z"
@@ -161,7 +161,7 @@ def test_create_session(api, client, helpers):
     assert (
         session.id == helpers.SID and session.name == "rail fleet review" and session.keep is False
     )
-    assert session.expires_at == datetime(2026, 11, 30, 12, 53, tzinfo=timezone.utc)  # noqa: UP017
+    assert session.expires_at == datetime(2026, 11, 30, 12, 53, tzinfo=timezone.utc)
     assert api.body() == {
         "name": "rail fleet review",
         "ttl_seconds": 7200,

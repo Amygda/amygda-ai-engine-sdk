@@ -130,10 +130,19 @@ RCT:
 - Never extrapolate further yourself or average RUL and RCT into one number; if they disagree,
   report both with their assumptions.
 
+## Primary chart
+
+Show `forecast` for `rul.forecast_single`, `rul_by_equipment` for `rul.forecast_fleet`,
+`history_forecast` for `rct.forecast_single` and `remaining_by_equipment` for
+`rct.forecast_fleet`.
+
 ## What to tell the user
 
-The threshold and where it came from, the ranking (equipment, status, remaining days with
-range), equipment without an estimate and why, the model used and why it suits the signal,
-config choices, run ids. Offer: `forecast_single` for the most critical asset, change detection
-on the same signal to date the onset of degradation, trendability to confirm the signal trends
-before failures.
+Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+
+- Headline: the equipment closest to its limit and its remaining time with its range, against
+  the threshold the user gave.
+- Bullets: the next most urgent equipment; equipment without an estimate and why; a warning
+  only if it changes the conclusion.
+- Closing question, one recommendation: `forecast_single` for the most critical asset, change
+  detection to date the onset of degradation, or trendability to confirm the signal.

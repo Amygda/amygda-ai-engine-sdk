@@ -364,6 +364,7 @@ class Result:
         table_names: names of the result tables, in the operation's declared order.
         charts: chart specifications (render with ``plot``).
         derived: derived datasets that can be saved with ``save_derived``.
+        saved_datasets: derived output name → id of the dataset it was saved as.
         artifacts: files the run produced (fetch with ``artifact``).
     """
 
@@ -531,6 +532,15 @@ class Result:
 
     # ------------------------------------------------------------ reproducibility
 
+    @property
+    def saved_datasets(self) -> dict[str, str]:
+        """Derived output name → id of the dataset it was saved as (with ``save_derived`` on the
+        run or ``Result.save_derived``); empty when nothing was saved."""
+        saved = {name: info.saved_dataset_id for name, info in self.derived.items()}
+        merged = {name: dataset_id for name, dataset_id in saved.items() if dataset_id}
+        merged.update(self.run.saved_datasets)
+        return merged
+
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe record of the result: ids, summary, config, provenance, warnings.
 
@@ -542,6 +552,9 @@ class Result:
             "module": self.run.module,
             "operation": self.run.operation,
             "state": self.run.state,
+            "dataset_id": self.run.dataset_id,
+            "events_dataset_id": self.run.events_dataset_id,
+            "inputs": dict(self.run.inputs),
             "summary": dict(self.summary),
             "config": dict(self.config),
             "provenance": self.provenance.to_dict(),
@@ -549,7 +562,7 @@ class Result:
             "tables": [{"name": meta.name, "rows": meta.rows} for meta in self._tables_meta],
             "charts": [chart.id for chart in self.charts],
             "derived": {name: info.to_dict() for name, info in self.derived.items()},
-            "saved_datasets": dict(self.run.saved_datasets),
+            "saved_datasets": self.saved_datasets,
         }
 
     def reproduce(self) -> str:
