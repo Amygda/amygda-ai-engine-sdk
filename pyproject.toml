@@ -1,6 +1,6 @@
 [project]
 name = "amygda-ai-engine-sdk"
-version = "0.3.0"
+version = "0.3.1"
 description = "Analyse industrial equipment sensor data with the Amygda AI Engine, from Python or your AI coding agent"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,6 +13,11 @@ dependencies = [
     "pandas>=2.0,<3",
     "pyarrow>=14",
 ]
+
+[project.urls]
+Documentation = "https://amygda.github.io/amygda-ai-engine-sdk/"
+Repository = "https://github.com/Amygda/amygda-ai-engine-sdk"
+Changelog = "https://github.com/Amygda/amygda-ai-engine-sdk/releases"
 
 [project.optional-dependencies]
 plot = ["plotly>=5.18"]

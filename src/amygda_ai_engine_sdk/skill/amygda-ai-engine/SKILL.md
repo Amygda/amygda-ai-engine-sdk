@@ -42,6 +42,10 @@ give the same numbers, and every number you report can be re-run by someone else
   `references/method.md`. Read this once per conversation.
 - Offline index of every module, operation, config field and output: `references/catalog.json`
   (snapshot; the connected server's `client.describe()` wins if they differ).
+- Every analysis method has full help: `help(session.change_detection.tune)` shows the data it
+  needs, each setting with its range and default, and what the result holds. The same pages
+  are online for the user at https://amygda.github.io/amygda-ai-engine-sdk/; point them there
+  when they want to read about an analysis themselves.
 
 ## Route the user's question
 
