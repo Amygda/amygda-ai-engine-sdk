@@ -25,8 +25,9 @@ import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, ClassVar
 
 import pytest
@@ -1172,6 +1173,114 @@ def test_aie_log_report_sections_replace_in_place_and_write_one_file(
             "used_in": ["When they changed"],
         },
     ]
+
+
+def test_aie_log_report_link_opens_the_section(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    aie_log.report_section("states", "Operating states", "Three states.")
+    url = (tmp_path / "report.html").resolve().as_uri()
+    assert aie_log.report_link("states") == f"[Operating states]({url}#states)"
+    with pytest.raises(KeyError, match="no section 'summary'"):
+        aie_log.report_link()  # no summary written yet
+    aie_log.report_header("Doors", summary="**Eight states.**")
+    assert aie_log.report_link() == f"[Summary]({url}#summary)"
+    assert aie_log.report_link("method", text="how") == f"[how]({url}#method)"
+    with pytest.raises(KeyError, match="no section 'drift'"):
+        aie_log.report_link("drift")
+
+
+class SetupClient:
+    """Answers the calls setup_check makes; ``fail`` makes the server unreachable."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.deleted: list[str] = []
+
+    def health(self) -> Any:
+        if self.fail:
+            raise ConnectionError("refused")
+        return SimpleNamespace(api_version="1.1.0")
+
+    def me(self) -> Any:
+        return SimpleNamespace(
+            key_name="team", org_name="Acme", limits=SimpleNamespace(max_sessions=10)
+        )
+
+    def sessions(self) -> list[Any]:
+        when = datetime(2026, 12, 7, 9, 30, tzinfo=timezone.utc)
+        return [
+            SimpleNamespace(
+                id=name,
+                name=name.title(),
+                counts={"datasets": 2, "runs": 5},
+                storage_bytes=3_400_000,
+                last_active_at=when,
+                expires_at=when,
+            )
+            for name in ("ses_1", "ses_old")
+        ]
+
+    def delete_session(self, session_id: str) -> None:
+        self.deleted.append(session_id)
+
+
+def test_aie_log_setup_check_describes_and_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "aie-work"))
+    monkeypatch.setenv("AIENGINE_API_KEY", "aie_secret_value")
+    monkeypatch.delenv("AIENGINE_BASE_URL", raising=False)
+    aie_log = load_aie_log()
+    client = SetupClient()
+
+    text = aie_log.setup_check(client)
+    assert "AI Engine: Amygda cloud" in text and "API key: set" in text
+    assert "aie_secret_value" not in text
+    assert "Key: team · Acme; up to 10 sessions" in text
+    assert "Ses_Old (ses_old): 2 datasets, 5 runs, 3.4 MB; last used 2026-12-07 09:30" in text
+    assert "Work folder" in text and text.endswith(": empty")
+    assert "Docker" not in text  # the server answers: nothing to install
+
+    aie_log.save_state(FakeSession())  # made against http://localhost:8000
+    aie_log.set_profile(goal="alerts that catch failures early")
+    aie_log.record(FakeResult(), question="When did the pumps change?")
+    text = aie_log.setup_check(client)
+    assert "Ses_1 (ses_1): 2 datasets" in text.split("<- this work folder's session")[0]
+    assert "session review (ses_1) (on the server)" in text
+    assert "made on: this machine (http://localhost:8000) (not where the key now points)" in text
+    assert "goal: alerts that catch failures early" in text
+    assert "1 recorded runs, last: When did the pumps change?" in text
+    assert client.deleted == []
+
+    monkeypatch.setenv("AIENGINE_BASE_URL", "https://engine.acme.example")
+    text = aie_log.setup_check(SetupClient(fail=True))
+    assert "AI Engine: own installation (https://engine.acme.example)" in text
+    assert "Server: not reachable or refused (ConnectionError: refused)" in text
+    assert "Docker (to run it on this machine)" in text
+    assert "Sessions on the server" not in text
+    assert "  - session review (ses_1)" in text.splitlines()
+
+
+def test_aie_log_set_aside_keeps_the_old_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "aie-work"))
+    aie_log = load_aie_log()
+    assert aie_log.set_aside() is None
+    aie_log.save_state(FakeSession())
+    aie_log.set_profile(role="engineer", statistics="main ideas", goal="alerts")
+    moved = aie_log.set_aside()
+    assert moved is not None and moved.is_absolute() and moved.name.startswith("aie-work-")
+    assert (moved / "state.json").is_file()
+    assert aie_log.load_state()["session_id"] is None
+    # The user's answers about themselves carry over; the goal is asked again.
+    assert aie_log.profile() == {"role": "engineer", "statistics": "main ideas"}
+    text = aie_log.setup_check(SetupClient())
+    assert "Ses_1 (ses_1): 2 datasets, 5 runs, 3.4 MB" in text
+    assert f"<- work kept in {moved.name}" in text
 
 
 def test_aie_log_settings_read_as_text() -> None:

@@ -52,7 +52,7 @@ Right, for a plain-language engineer:
 > Charts: how the states separate, `aie-work/figures/..._state_map.html`; when each pump is
 > in each state, `aie-work/figures/..._states_over_time_fleet.html`
 >
-> Report updated with the states section: `aie-work/report.html`
+> Report updated: [Operating states](file:///…/aie-work/report.html#states)
 >
 > Fleet condition: ✓ health check → ✓ operating states → **what drives them**
 >

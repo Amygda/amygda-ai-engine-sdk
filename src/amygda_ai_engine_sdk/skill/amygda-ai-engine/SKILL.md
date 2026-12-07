@@ -38,26 +38,27 @@ give the same numbers, and every number you report can be re-run by someone else
 
 ## Before the first analysis
 
-- Setup, API key, hosted vs local (`amygda-ai-engine local up`): `references/setup.md`.
-- Sessions, the `aie-work/` state folder, uploading files or DataFrames, database connectors and
-  column mapping: `references/sessions-and-data.md`. `aie_log` writes to `./aie-work` in the
-  current directory; set `AIE_WORKDIR` when your Python runs from somewhere else.
-- How to discover operations, pick and justify configs, log runs and reproduce them:
-  `references/method.md`. Read this once per conversation.
-- Offline index of every module, operation, config field and output: `references/catalog.json`
-  (snapshot; the connected server's `client.describe()` wins if they differ).
-- Every analysis method has full help: `help(session.change_detection.tune)` shows the data it
-  needs, each setting with its range and default, and what the result holds. Read it before
-  the first run of an operation; it matches the installed SDK and needs no network. The same
-  pages are online for the user at https://amygda.github.io/amygda-ai-engine-sdk/; point them
-  there when they want to read about an analysis themselves.
+- Setup, API key, cloud vs own installation vs this machine: `references/setup.md`.
+- Sessions, the `aie-work/` folder (`AIE_WORKDIR` when your Python runs elsewhere), loading
+  files, DataFrames or databases, column mapping: `references/sessions-and-data.md`.
+- Discovering operations, justifying configs, logging runs: `references/method.md` (read once).
+- Offline index of modules, settings and outputs: `references/catalog.json` (`describe()` wins).
+- `help(session.<module>.<operation>)`: its data, settings with ranges and defaults, and
+  outputs; read it before the first run. For the user: https://amygda.github.io/amygda-ai-engine-sdk/
+
+## First: what is already set up
+
+At the start of every conversation run `python <this skill's folder>/scripts/aie_log.py setup`
+(changes nothing); give its gist in two or three lines, with where it runs. With the start
+questions, recommended first, ask: earlier work and sessions: continue · start fresh · delete;
+where to run (Amygda cloud · own installation · this machine) only if nothing works yet or the
+user hints at another place. Act on it first; never delete or switch without it (`references/setup.md`).
 
 ## Start: who the user is and what they want
 
-Before the first analysis, ask these four questions together, once, as multiple choice (skip
-any the user has already answered; "other" is always allowed). Save the answers with
-`aie_log.set_profile(role=..., statistics=..., goal=..., extras=...)`; later steps and new
-sessions read them back with `aie_log.profile()`.
+Ask these four together, once, as multiple choice; skip any already answered in chat or saved
+in `aie_log.profile()` from earlier work (say you keep those). Save them with
+`aie_log.set_profile(role=..., statistics=..., goal=..., extras=...)`; later steps read them back.
 
 1. **Your role?** maintenance or reliability engineer · operations or asset manager · data
    scientist or analyst
@@ -77,16 +78,15 @@ sessions read them back with `aie_log.profile()`.
 | 7 | Full health review of the fleet | all of the above, chained | sensor data; dates and limits if available | `references/workflows/health-review.md` |
 | 8 | Just check the data | health check → gaps, outliers or a profile as needed | sensor data | `references/workflows/data-quality.md` |
 
-Follow the goal's steps in order, one step per answer, unless the user asked for the chain. A goal whose need is missing gets one line saying
-what it needs and the nearest goal that works without it. A direct question ("when did pump 3
+Follow the goal's steps in order, one step per answer, unless the user asked for the chain.
+A goal whose need is missing gets one line saying what it needs and the nearest goal without it. A direct question ("when did pump 3
 change?") maps to the goal that answers it; start there after the health check.
 
 ### Ask at the step, not up front
 
-Questions about signals, units, limits and time windows wait until the step that needs them,
-as multiple choice built from the data, recommended option first. Which questions belong to
-which step, and how to word answers for each profile: `references/conversation.md`. Never
-guess a limit; ask for the real engineering value.
+Signals, units, limits and time windows are asked at the step that needs them, as multiple
+choice built from the data, recommended first (`references/conversation.md`). Never guess a
+limit; ask for the real engineering value.
 
 ### Health check on new data
 
@@ -129,8 +129,8 @@ the evidence. Details and an example answer: `references/conversation.md`.
   rows beats bullets; the full list goes in the report.
 - **Charts**: as many as the answer needs, primary chart first (each workflow page names it).
   One line each: a caption that says what to look for, and the path.
-- **Report**: one line with its path when a section was added or a conclusion changed. The
-  answer stands without it; the report adds the boards and detail, never the answer.
+- **Report**: one line linking to the section that changed, `aie_log.report_link("<id>")`,
+  when a section was added or a conclusion changed. The answer stands without it.
 - **Progress** through the goal on one line, for example
   `Fleet condition: ✓ health check → **operating states** → what drives them`.
 - **Close** with one question carrying your recommended next step, normally the goal's next

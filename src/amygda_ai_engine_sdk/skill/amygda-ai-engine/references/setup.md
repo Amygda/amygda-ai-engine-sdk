@@ -17,6 +17,52 @@ amygda-ai-engine skill install --global         # in the home directory instead 
 
 It only replaces or removes copies it installed itself (it writes a marker file).
 
+## Setup check
+
+Run it at the start of every conversation, before the start questions; it reads and changes
+nothing:
+
+```bash
+python <this skill's folder>/scripts/aie_log.py setup
+```
+
+It says where the key points (Amygda cloud, an own installation, or this machine), whether the
+server answers, the key's name and session limit, every session this key has on the server
+(name, size, last used, expiry, which one the work folder uses) and what `aie-work/` holds from
+earlier (its session and whether it still exists, goal, runs, report, pipeline). In Python:
+`aie_log.setup_check(client)`.
+
+Give the user the gist in two or three lines, including where it runs, then ask only what is
+open, in the same round as the start questions, recommended option first:
+
+- **Where to run**, only when no key or server works yet, or the user asks about or hints at
+  another place (data that must stay on site, a server of their own); otherwise the gist says
+  where it runs and the user can change it: Amygda cloud (nothing to install; data stays in a temporary session) · their own
+  installation (a URL from their administrator) · this machine (needs Docker and their licence
+  file; data never leaves it). Recommend what already works; recommend this machine or their
+  installation when the user says the data must not leave their site. The choice decides the
+  setup below: cloud needs only `AIENGINE_API_KEY` with `AIENGINE_BASE_URL` unset; an own
+  installation needs both; this machine needs `amygda-ai-engine local up` first. The user sets
+  the variables themselves; run the setup check again afterwards.
+- **Earlier work** in `aie-work/`: continue it (re-attach; `rebuild` when its session ended) ·
+  start fresh, keeping it (`aie_log.set_aside()` moves it to `aie-work-<date>-<time>`, and
+  carries the user's role and statistics answers to the new folder) · start fresh, deleting its
+  session. Carry out the choice first, before `set_profile`, `save_state` or anything else
+  writes to the folder. Recommend continuing when its goal matches what the user asks now. Work
+  made against another place than the key now points to cannot be continued there: recommend
+  starting fresh, or `rebuild` to repeat it on the new place.
+- **Sessions on the server** other than the work folder's: list them by name, size and last use,
+  and ask per session: keep · delete. A session marked "work kept in aie-work-…" belongs to
+  work set aside earlier; say so, since deleting it leaves that work unable to continue
+  (its `rerun.py` can still rebuild it). Recommend deleting the ones the user no longer needs when
+  the key is near its session limit; otherwise keep, they expire on their own. Delete only those
+  the user names, with `client.delete_session(id)`, after saying their data goes with them.
+  A session the user names to continue can be adopted: `aie_log.save_state(client.get_session(id,
+  keep=True))` into an empty work folder.
+
+Nothing is deleted, moved or switched without the user's answer. With nothing open (cloud key
+works, no sessions, empty folder), say so in one line and go straight to the start questions.
+
 ## Connect
 
 The SDK reads its settings from environment variables. With Amygda's cloud only the API key is

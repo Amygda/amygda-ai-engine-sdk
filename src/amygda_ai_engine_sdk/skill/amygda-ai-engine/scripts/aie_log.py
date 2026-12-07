@@ -23,7 +23,8 @@ Use it from a step script::
     session = aie_log.attach(Client())
     dataset = aie_log.dataset(session, "fleet")
 
-or from the shell: ``python aie_log.py runs`` lists the recorded runs, ``python aie_log.py
+or from the shell: ``python aie_log.py setup`` describes what is already set up (server,
+key, sessions, this folder), ``python aie_log.py runs`` lists the recorded runs, ``python aie_log.py
 state`` prints the state, ``python aie_log.py show <run_id>`` prints one record.
 
 Only the Python standard library is imported here; the SDK objects are passed in.
@@ -35,6 +36,7 @@ import json
 import os
 import pprint
 import re
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
@@ -411,6 +413,162 @@ def rebuild(client: Any) -> Any:
     state["sources"] = sources
     (workdir() / STATE_FILE).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     return session
+
+
+# ------------------------------------------------------------------------ setup
+
+CLOUD = "Amygda cloud"
+
+
+def _where(base_url: str | None) -> str:
+    default = (_default_url() or "").rstrip("/")
+    if not base_url or base_url.rstrip("/") == default:
+        return CLOUD
+    host = re.sub(r"^\w+://", "", base_url).split("/")[0].split(":")[0]
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
+        return f"this machine ({base_url})"
+    return f"own installation ({base_url})"
+
+
+def _when(value: Any) -> str:
+    if value is None:
+        return "unknown"
+    text = value.isoformat() if hasattr(value, "isoformat") else str(value)
+    return text[:16].replace("T", " ")
+
+
+def setup_check(client: Any = None) -> str:
+    """Describe what is already set up, before a new analysis. Changes nothing.
+
+    Where the AI Engine is (Amygda cloud, an own installation or this machine), whether it
+    answers, the key's name and session limit, this key's sessions on the server, and what the
+    work folder holds from earlier (its session, goal, runs, report, pipeline). ``client`` is a
+    ``Client``; without one only the local parts are described. Never shows the API key.
+    """
+    lines = ["Setup"]
+    base_url = os.environ.get("AIENGINE_BASE_URL") or None
+    lines.append(f"- AI Engine: {_where(base_url)}")
+    lines.append(
+        "- API key: "
+        + ("set" if os.environ.get("AIENGINE_API_KEY") else "not set (AIENGINE_API_KEY)")
+    )
+    state = load_state()
+    saved = state.get("session_id")
+    sessions: list[Any] | None = None
+    if client is not None:
+        try:
+            health = client.health()
+            lines.append(f"- Server: answering, version {getattr(health, 'api_version', '?')}")
+            info = client.me()
+            limit = getattr(getattr(info, "limits", None), "max_sessions", None)
+            owner = " · ".join(str(v) for v in (info.key_name, info.org_name) if v)
+            lines.append(f"- Key: {owner or 'unnamed'}; up to {limit or 'unlimited'} sessions")
+            sessions = list(client.sessions())
+        except Exception as exc:  # the summary says what failed; the agent decides
+            lines.append(f"- Server: not reachable or refused ({type(exc).__name__}: {exc})")
+    if sessions is None:
+        # Only then is running it on this machine a likely choice.
+        lines.append(
+            "- Docker (to run it on this machine): "
+            + ("installed" if shutil.which("docker") else "not installed")
+        )
+    kept = _set_aside_folders()
+    if sessions is not None:
+        if not sessions:
+            lines.append("- Sessions on the server: none")
+        else:
+            lines.append(f"- Sessions on the server: {len(sessions)}")
+            for item in sessions:
+                counts = item.counts or {}
+                size = (item.storage_bytes or 0) / 1e6
+                mark = (
+                    "  <- this work folder's session"
+                    if item.id == saved
+                    else f"  <- work kept in {kept[item.id]}"
+                    if item.id in kept
+                    else ""
+                )
+                lines.append(
+                    f"  - {item.name or 'unnamed'} ({item.id}): {counts.get('datasets', 0)} "
+                    f"datasets, {counts.get('runs', 0)} runs, {size:.1f} MB; last used "
+                    f"{_when(item.last_active_at)}, expires {_when(item.expires_at)}{mark}"
+                )
+    folder = workdir().resolve()
+    if not saved and not (folder / RUNS_FILE).is_file():
+        lines.append(f"- Work folder {folder}: empty")
+        return "\n".join(lines)
+    lines.append(f"- Work folder {folder}, last changed {_when(state.get('updated_at'))}:")
+    if saved:
+        alive = (
+            ""
+            if sessions is None
+            else (
+                " (on the server)"
+                if any(item.id == saved for item in sessions)
+                else " (ended: its data is gone)"
+            )
+        )
+        lines.append(f"  - session {state.get('session_name') or 'unnamed'} ({saved}){alive}")
+        if state.get("base_url"):
+            made_on = _where(state["base_url"])
+            differs = "" if made_on == _where(base_url) else " (not where the key now points)"
+            lines.append(f"  - made on: {made_on}{differs}")
+    goal = (state.get("profile") or {}).get("goal")
+    if goal:
+        lines.append(f"  - goal: {goal}")
+    entries = [entry for entry in runs() if entry.get("in_rerun", True)]
+    if entries:
+        last = entries[-1].get("question") or entries[-1].get("operation")
+        lines.append(f"  - {len(entries)} recorded runs, last: {last}")
+    doc = _load_report()
+    if doc["sections"]:
+        lines.append(f"  - report: {len(doc['sections'])} sections ({folder / REPORT_HTML})")
+    if (folder / PIPELINE_FILE).is_file():
+        lines.append(f"  - pipeline: {folder / PIPELINE_FILE}")
+    return "\n".join(lines)
+
+
+def _default_url() -> str | None:
+    try:
+        from amygda_ai_engine_sdk import DEFAULT_BASE_URL
+    except ImportError:
+        return None
+    return str(DEFAULT_BASE_URL)
+
+
+def _set_aside_folders() -> dict[str, str]:
+    """Session id to the set-aside work folder (``aie-work-<time>``) that used it."""
+    folder = Path(os.environ.get(WORKDIR_ENV) or DEFAULT_WORKDIR).resolve()
+    found: dict[str, str] = {}
+    for other in sorted(folder.parent.glob(f"{folder.name}-*")):
+        try:
+            session_id = json.loads((other / STATE_FILE).read_text(encoding="utf-8"))["session_id"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if session_id:
+            found[str(session_id)] = other.name
+    return found
+
+
+def set_aside() -> Path | None:
+    """Move the work folder to ``<folder>-<date>-<time>`` so a new analysis starts empty.
+
+    Call it before anything else writes to the folder for the new analysis. Nothing is
+    deleted: the old run log, report and scripts stay in the moved folder. The user's role and
+    statistics answers carry over to the new folder (the goal does not). Returns the moved
+    folder's full path, or None when there was nothing to move.
+    """
+    folder = Path(os.environ.get(WORKDIR_ENV) or DEFAULT_WORKDIR)
+    if not folder.is_dir() or not any(folder.iterdir()):
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    target = folder.with_name(f"{folder.name}-{stamp}")
+    kept = dict(load_state().get("profile") or {})
+    kept.pop("goal", None)
+    folder.rename(target)
+    if kept:
+        set_profile(**kept)
+    return target.resolve()
 
 
 # --------------------------------------------------------------------- pipeline
@@ -886,6 +1044,24 @@ def report_remove(section_id: str) -> dict[str, Any]:
     return doc
 
 
+def report_link(section_id: str = "summary", text: str | None = None) -> str:
+    """A Markdown link that opens ``report.html`` at one section, for the chat answer.
+
+    ``section_id`` is a section's id, ``summary`` (once ``report_header`` set one) or
+    ``method`` ("How it was analysed").
+    ``text`` defaults to the section's title. Write the report before linking to it.
+    """
+    doc = _load_report()
+    titles = {"method": "How it was analysed"}
+    if doc.get("summary"):
+        titles["summary"] = "Summary"
+    titles.update({item["id"]: item["title"] for item in doc["sections"]})
+    if section_id not in titles:
+        raise KeyError(f"the report has no section {section_id!r}; sections: {list(titles)}")
+    url = (workdir() / REPORT_HTML).resolve().as_uri() + "#" + section_id
+    return f"[{text or titles[section_id]}]({url})"
+
+
 def _viewer() -> tuple[str, str]:
     folder = os.environ.get(VIEWER_ENV)
     candidates = [Path(folder)] if folder else []
@@ -1191,6 +1367,16 @@ def _main(argv: list[str]) -> int:
     if command == "state":
         print(json.dumps(load_state(), indent=2))
         return 0
+    if command == "setup":
+        try:
+            from amygda_ai_engine_sdk import Client
+
+            with Client() as client:
+                print(setup_check(client))
+        except Exception as exc:  # no key or no SDK: describe what can be seen locally
+            print(setup_check())
+            print(f"- Connection: not tried ({type(exc).__name__}: {exc})")
+        return 0
     if command == "runs":
         for entry in runs():
             print(
@@ -1205,7 +1391,7 @@ def _main(argv: list[str]) -> int:
                 return 0
         print(f"no recorded run {argv[1]}", file=sys.stderr)
         return 1
-    print("usage: aie_log.py [runs | state | show RUN_ID]", file=sys.stderr)
+    print("usage: aie_log.py [setup | runs | state | show RUN_ID]", file=sys.stderr)
     return 2
 
 

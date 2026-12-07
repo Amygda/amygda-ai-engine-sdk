@@ -14,8 +14,16 @@ is redone, its section is replaced; when a question stops mattering, its section
 The chat answer must be complete on its own: the lead, the numbers, the charts and the next
 question, as in `../SKILL.md`. Never answer "see the report". The report adds what chat cannot
 hold: the app's interactive boards, the full tables and how it was analysed. Mention it in one
-line, with its path, the first time it is written and whenever a section is added or its
-conclusion changes.
+line the first time it is written and whenever a section is added or its conclusion changes,
+as a link that opens the report at that section, so the reader does not scroll for it:
+
+```python
+print(aie_log.report_link("attention"))  # [Which doors need attention](file:///…/report.html#attention)
+```
+
+Paste the printed link as it is. `report_link()` alone opens the summary (once
+`report_header` has set one); `"method"` opens "How it was analysed"; `text=` changes the words. Link the section the answer is about; when an
+answer touched two sections, link both.
 
 ## Writing it
 
