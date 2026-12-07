@@ -26,7 +26,7 @@ Never guess a limit; ask for the real engineering value.
 |---|---|---|---|---|
 | plain language (most engineers and managers) | everyday words: "pump 3 started behaving differently on 3 March", "outside its normal range" | rounded, with units and dates | never, unless asked | the primary chart with a plain caption |
 | main ideas | the module's own terms, each explained in a few words the first time | as reported | one short clause when it changes how to read the result | primary chart, plus one supporting chart when it helps |
-| methods and numbers (data scientists) | technical terms are fine (confidence score, silhouette, F1) | exact, with the setting that produced them | one bullet: the operation and the settings that matter; more in the write-up | add diagnostic charts (tuning trials, embeddings, scores) |
+| methods and numbers (data scientists) | technical terms are fine (confidence score, silhouette, F1) | exact, with the setting that produced them | one bullet: the operation and the settings that matter; more in the report | add diagnostic charts (tuning trials, embeddings, scores) |
 
 By role: a manager gets the decision first (which units, how urgent, what to do); an engineer
 gets the units and signals first; a data scientist gets the evidence first. Never use a term
@@ -51,6 +51,8 @@ Right, for a plain-language engineer:
 >
 > Charts: how the states separate, `aie-work/figures/..._state_map.html`; when each pump is
 > in each state, `aie-work/figures/..._states_over_time_fleet.html`
+>
+> Report updated with the states section: `aie-work/report.html`
 >
 > Fleet condition: ✓ health check → ✓ operating states → **what drives them**
 >

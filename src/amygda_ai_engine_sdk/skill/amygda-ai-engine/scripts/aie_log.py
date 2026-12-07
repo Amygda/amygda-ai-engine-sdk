@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import json
 import os
+import pprint
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -251,6 +253,22 @@ def record(
     return entry
 
 
+def exclude(run_id: str) -> Path:
+    """Leave a recorded run out of ``rerun.py``: a trial you replaced with a better run.
+
+    The run stays in the log (and in the report if a section shows it); returns ``rerun.py``.
+    """
+    path = workdir() / RUNS_FILE
+    entries = runs()
+    if not any(entry.get("run_id") == run_id for entry in entries):
+        raise KeyError(f"{run_id} is not in the run log")
+    for entry in entries:
+        if entry.get("run_id") == run_id:
+            entry["in_rerun"] = False
+    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
+    return write_rerun()
+
+
 def runs() -> list[dict[str, Any]]:
     """Return every recorded run, oldest first."""
     path = workdir() / RUNS_FILE
@@ -395,6 +413,130 @@ def rebuild(client: Any) -> Any:
     return session
 
 
+# --------------------------------------------------------------------- pipeline
+
+PIPELINE_FILE = "pipeline.py"
+PIPELINE_TEMPLATE = "pipeline_template.py.txt"
+
+
+def write_pipeline(
+    steps: dict[str, Any],
+    *,
+    outputs: dict[str, list[str]] | None = None,
+    freeze: dict[str, Any] | None = None,
+    attention: str | None = None,
+    attention_note: str = "",
+    title: str = "Analysis pipeline",
+    description: str = "",
+) -> Path:
+    """Write ``pipeline.py``: the final analysis as a script to deploy on new data.
+
+    ``steps``: label to recorded result (or run id), in the order they run; a step that reads
+    data made by another step needs that step listed too. Searches are not repeated: steps run
+    with their recorded config, and ``freeze`` fixes values a run found itself, label to the
+    summary keys to copy into its config (``{"alerts": ["prediction_threshold",
+    "counter_threshold"]}``) or to explicit values; a fixed step's objective becomes ``auto``, so
+    it runs with or without an event log. ``outputs``: label to the tables written as
+    CSV. ``attention``: a Python expression over ``results`` (label to result), ``data`` and
+    ``latest`` (the last timestamp in the data); when true the script exits with code 2, and
+    ``attention_note`` says what that means. Returns the path.
+    """
+    state = load_state()
+    sources: dict[str, Any] = state.get("sources", {})
+    source_of = {state.get("datasets", {}).get(label): label for label in sources}
+    origin: dict[str, Any] = dict(state.get("derived") or {})
+    logged = {str(entry.get("run_id")): entry for entry in runs()}
+    for entry in logged.values():
+        for name, dataset_id in (entry.get("saved_datasets") or {}).items():
+            origin.setdefault(dataset_id, {"run_id": entry.get("run_id"), "name": name})
+    step_of: dict[str, str] = {}
+    plan_steps: list[dict[str, Any]] = []
+    used_sources: set[str] = set()
+
+    def ref(dataset_id: Any, label: str) -> dict[str, str]:
+        if dataset_id in source_of:
+            used_sources.add(source_of[dataset_id])
+            return {"source": source_of[dataset_id]}
+        made_by = origin.get(dataset_id) or {}
+        producer_label = step_of.get(str(made_by.get("run_id")))
+        if producer_label:
+            producer = next(item for item in plan_steps if item["label"] == producer_label)
+            if made_by["name"] not in producer["save"]:
+                producer["save"].append(made_by["name"])
+            return {"step": producer_label, "saved": made_by["name"]}
+        where = made_by.get("run_id") or "a dataset not given to aie_log.source()"
+        raise ValueError(
+            f"step {label!r} reads dataset {dataset_id} made by {where}; list that step "
+            "before it, or record the dataset with aie_log.source()"
+        )
+
+    for label, item in steps.items():
+        run_id = _id(getattr(item, "run", item))
+        if run_id not in logged:
+            raise KeyError(f"{run_id} is not in the run log; record it first")
+        entry = logged[run_id]
+        config = dict(entry.get("config") or {})
+        fixed = (freeze or {}).get(label) or {}
+        summary = entry.get("summary") or {}
+        for key in fixed:
+            value = fixed[key] if isinstance(fixed, dict) else summary.get(key)
+            if value is None:
+                raise KeyError(f"{label}: the run's summary has no {key!r} to fix")
+            config[key] = value
+        if fixed and "objective" in config:
+            # With its found values fixed the step no longer searches, so its objective only
+            # decides how results are scored: "auto" scores against events when an event log
+            # is given and runs without one otherwise.
+            config["objective"] = "auto"
+        plan_steps.append(
+            {
+                "label": label,
+                "question": entry.get("question") or "",
+                "module": entry.get("module"),
+                "operation": entry.get("operation"),
+                "dataset": ref(entry.get("dataset_id"), label),
+                "inputs": {
+                    role: ref(dataset_id, label)
+                    for role, dataset_id in (entry.get("inputs") or {}).items()
+                },
+                "config": config,
+                "seed": (entry.get("provenance") or {}).get("seed", 42),
+                "save": [],
+            }
+        )
+        step_of[run_id] = label
+    unknown = sorted(set(outputs or {}) - set(steps))
+    if unknown:
+        raise KeyError(f"outputs name steps that are not listed: {unknown}")
+    events = {sources[label].get("events") for label in used_sources} - {None}
+    chosen = {label: sources[label] for label in sources if label in used_sources | events}
+    plan = {
+        "name": re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "pipeline",
+        "title": title,
+        "sources": chosen,
+        "steps": plan_steps,
+        "outputs": dict(outputs or {}),
+        "attention": attention,
+        "attention_note": attention_note,
+    }
+    described = []
+    for label, entry in chosen.items():
+        kind = "event log, optional" if entry["kind"] == "upload_events" else entry["kind"]
+        where = "" if entry["kind"] == "code" else f": {entry['value']}"
+        described.append(f"{label} ({kind}{where})")
+    template = (Path(__file__).resolve().parent / PIPELINE_TEMPLATE).read_text(encoding="utf-8")
+    text = (
+        template.replace("__TITLE__", title)
+        .replace("__DESCRIPTION__", description or "The final analysis, ready to run on new data.")
+        .replace("__INPUTS__", ", ".join(described) or "none")
+        .replace("__ATTENTION__", attention_note or "something needs attention")
+        .replace("__PLAN__", pprint.pformat(plan, width=96, sort_dicts=False))
+    )
+    path = workdir() / PIPELINE_FILE
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 # --------------------------------------------------------------------- progress
 
 
@@ -536,13 +678,15 @@ def _features_to_check(result: Any) -> list[tuple[int, str, str]]:
     return sorted(found, key=lambda item: (-item[0], item[1]))
 
 
-def quality_card(result: Any, max_features: int = 5) -> str:
+def quality_card(result: Any, max_features: int = 5, modules: list[str] | None = None) -> str:
     """The health check as a short status breakdown, in Markdown, ready to show the user.
 
     ``result`` is a ``data_understanding.quality_summary`` result. The card has the verdict
     and what drives it, the four ratings (missing data, outliers, sensors, sampling) with the
     number behind each, which analyses the data is ready for, and the features that need a
     look (at most ``max_features``; the rest are counted). Every value is read from the result.
+    ``modules``: list only these in "Ready for" (the user's goal), for example
+    ``["change_detection"]``; by default every analysis is listed.
     """
     s = result.summary
     verdict = str(s.get("verdict") or "")
@@ -591,7 +735,7 @@ def quality_card(result: Any, max_features: int = 5) -> str:
         lines.append(
             f"| {label.capitalize()} | {_RATING.get(rating, rating or '-')} | {found[key]} |"
         )
-    ready = _rows(result, "fitness")
+    ready = [row for row in _rows(result, "fitness") if not modules or row.get("module") in modules]
     if ready:
         lines += ["", "| Ready for | Status | Why |", "|---|---|---|"]
         for row in ready:
@@ -623,7 +767,342 @@ def quality_card(result: Any, max_features: int = 5) -> str:
     return "\n".join(lines)
 
 
+# --------------------------------------------------------------------- the report
+
+REPORT_FILE = "report.json"
+REPORT_HTML = "report.html"
+VIEWER_ENV = "AIE_REPORT_VIEWER"
+TABLE_PAGE = 5000
+
+
+def _load_report() -> dict[str, Any]:
+    path = workdir() / REPORT_FILE
+    if path.is_file():
+        doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return doc
+    return {"title": "Analysis report", "subtitle": "", "summary": "", "sections": []}
+
+
+def _save_report(doc: dict[str, Any]) -> None:
+    (workdir() / REPORT_FILE).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+
+def view(
+    result: Any,
+    *,
+    chart: str | None = None,
+    tab: str | None = None,
+    caption: str = "",
+) -> dict[str, Any]:
+    """One result shown in the report, drawn by the app's own boards.
+
+    By default the result's overview (headline, the module's boards, summary tiles and main
+    chart); ``chart="id"`` shows one chart, ``tab="title"`` one of the module's explorer tabs.
+    ``result`` is a ``Result``, a ``Run`` or a run id. ``caption``: what to look for, one line.
+    """
+    run = getattr(result, "run", result)
+    entry: dict[str, Any] = {"run": _id(run), "show": "overview"}
+    if chart:
+        entry.update(show="chart", chart=chart)
+    elif tab:
+        entry.update(show="tab", tab=tab)
+    if caption:
+        entry["caption"] = caption
+    return entry
+
+
+def report_header(
+    title: str | None = None, *, subtitle: str | None = None, summary: str | None = None
+) -> dict[str, Any]:
+    """Set the report's title, one-line subtitle and the summary at the top (Markdown).
+
+    Rewrite the summary whenever the conclusions change: it is what a reader who opens the
+    report today needs to know, not a history of the conversation.
+    """
+    doc = _load_report()
+    for key, value in (("title", title), ("subtitle", subtitle), ("summary", summary)):
+        if value is not None:
+            doc[key] = value
+    _save_report(doc)
+    return doc
+
+
+def report_section(
+    section_id: str,
+    title: str,
+    body: str = "",
+    views: list[dict[str, Any]] | None = None,
+    *,
+    based_on: list[Any] | None = None,
+    after: str | None = None,
+    before: str | None = None,
+) -> dict[str, Any]:
+    """Add or replace one section: its analysis in Markdown and the results that support it.
+
+    A section with the same ``section_id`` is replaced in place, so redoing a step updates its
+    section instead of adding another. New sections go at the end, or ``after`` / ``before``
+    another section's id; giving either also moves an existing section there.
+    ``based_on``: earlier steps the section's results rest on but does not show (the tuning
+    behind an alert run, the labelling behind a ranking); they join "How it was analysed".
+    """
+    doc = _load_report()
+    section = {
+        "id": section_id,
+        "title": title,
+        "body": body,
+        "views": list(views or []),
+        "based_on": [_id(getattr(item, "run", item)) for item in based_on or []],
+    }
+    sections = doc["sections"]
+    ids = [item["id"] for item in sections]
+    if section_id in ids and after not in ids and before not in ids:
+        sections[ids.index(section_id)] = section
+    else:
+        sections[:] = [item for item in sections if item["id"] != section_id]
+        ids = [item["id"] for item in sections]
+        if before in ids:
+            sections.insert(ids.index(before), section)
+        elif after in ids:
+            sections.insert(ids.index(after) + 1, section)
+        else:
+            sections.append(section)
+    _save_report(doc)
+    return doc
+
+
+def report() -> dict[str, Any]:
+    """The report as it stands: title, subtitle, summary and sections (id, title, body, views).
+
+    Read it before changing one part of a section, then pass the section back whole.
+    """
+    return _load_report()
+
+
+def report_remove(section_id: str) -> dict[str, Any]:
+    """Drop a section that no longer helps the reader."""
+    doc = _load_report()
+    doc["sections"] = [item for item in doc["sections"] if item["id"] != section_id]
+    _save_report(doc)
+    return doc
+
+
+def _viewer() -> tuple[str, str]:
+    folder = os.environ.get(VIEWER_ENV)
+    candidates = [Path(folder)] if folder else []
+    candidates.append(Path(__file__).resolve().parent.parent / "assets")
+    for base in candidates:
+        script, style = base / "report-viewer.js", base / "report-viewer.css"
+        if script.is_file() and style.is_file():
+            return script.read_text(encoding="utf-8"), style.read_text(encoding="utf-8")
+    raise RuntimeError(
+        "The report viewer is missing (report-viewer.js and report-viewer.css); "
+        f"set {VIEWER_ENV} to the folder that holds them."
+    )
+
+
+def _snapshot(session: Any, run_ids: list[str]) -> dict[str, Any]:
+    """The API answers the report's boards need, for the given runs only."""
+    http = session._http
+    base = f"/v1/sessions/{_id(session)}"
+    responses: dict[str, Any] = {}
+    tables: dict[str, Any] = {}
+
+    def get(path: str, **params: Any) -> Any:
+        if path not in responses:
+            responses[path] = http.get_json(path, params=params or None)
+        return responses[path]
+
+    get("/v1/meta/chart-spec")
+    get("/v1/modules", include="summary")
+    listed = get(f"{base}/runs", limit=200)
+    keep = set(run_ids)
+    listed["data"] = [item for item in listed.get("data", []) if item.get("id") in keep]
+    datasets: set[str] = set()
+    for run_id in run_ids:
+        run = get(f"{base}/runs/{run_id}")
+        get(f"/v1/modules/{run['module']}")
+        result = get(f"{base}/runs/{run_id}/result")
+        datasets.update(i for i in (run.get("dataset_id"), run.get("events_dataset_id")) if i)
+        for meta in result.get("tables", []):
+            name = meta["name"]
+            rows: list[Any] = []
+            columns: list[Any] = []
+            while True:
+                page = http.get_json(
+                    f"{base}/runs/{run_id}/tables/{name}",
+                    params={"offset": len(rows), "limit": TABLE_PAGE},
+                )
+                columns = page["columns"]
+                rows.extend(page["rows"])
+                if not page["rows"] or len(rows) >= page["total_rows"]:
+                    break
+            tables[f"{run_id}/{name}"] = {"columns": columns, "rows": rows}
+    for dataset_id in sorted(datasets):
+        get(f"{base}/datasets/{dataset_id}")
+    return {"responses": responses, "tables": tables}
+
+
+LIST_SHOWN = 6
+
+
+def _plain(value: Any) -> str:
+    """A setting's value as text: numbers trimmed, lists joined, unset values as automatic."""
+    if value is None:
+        return "automatic"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (int, float)):
+        return _fmt(value)
+    if isinstance(value, (list, tuple)):
+        items = [_plain(item) for item in value]
+        more = len(items) - LIST_SHOWN
+        return ", ".join(items[:LIST_SHOWN]) + (f" and {more} more" if more > 0 else "")
+    if isinstance(value, dict):
+        return ", ".join(f"{key} {_plain(item)}" for key, item in value.items())
+    return str(value)
+
+
+def _settings(config: dict[str, Any], operation: dict[str, Any]) -> list[str]:
+    """The settings a step used that differ from the operation's defaults, titled as in the app."""
+    schema = (operation.get("config_schema") or {}).get("properties") or {}
+    defaults = operation.get("default_config") or {}
+    lines = []
+    for key, value in config.items():
+        if defaults.get(key, None) == value or (key not in defaults and value in (None, [], {})):
+            continue
+        prop = schema.get(key) or {}
+        title = prop.get("title") or key.replace("_", " ").capitalize()
+        if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+            inner_schema = (prop.get("items") or {}).get("properties") or {}
+            for item in value:
+                label = item.get("feature") or item.get("name") or ""
+                parts = [
+                    f"{(inner_schema.get(name) or {}).get('title', name)} {_plain(setting)}"
+                    for name, setting in item.items()
+                    if name not in ("feature", "name")
+                    and setting != (inner_schema.get(name) or {}).get("default")
+                ]
+                lines.append(f"{title}, {label}: " + (", ".join(parts) or "defaults"))
+        else:
+            lines.append(f"{title}: {_plain(value)}")
+    return lines
+
+
+def _method_rows(doc: dict[str, Any], responses: dict[str, Any], base: str) -> list[dict[str, Any]]:
+    """One row per step behind the report, in the order they were run."""
+    used: dict[str, list[str]] = {}
+    for section in doc["sections"]:
+        ids = [view["run"] for view in section["views"]] + list(section.get("based_on") or [])
+        for run_id in ids:
+            titles = used.setdefault(run_id, [])
+            if section["title"] not in titles:
+                titles.append(section["title"])
+    logged = {str(entry.get("run_id")): entry for entry in runs()}
+    order = [run_id for run_id in logged if run_id in used]
+    order += [run_id for run_id in used if run_id not in logged]
+    rows = []
+    for run_id in order:
+        entry = logged.get(run_id) or {}
+        run = responses.get(f"{base}/runs/{run_id}") or {}
+        module = responses.get(f"/v1/modules/{run.get('module') or entry.get('module')}") or {}
+        operation_id = run.get("operation") or entry.get("operation")
+        operation: dict[str, Any] = next(
+            (item for item in module.get("operations", []) if item.get("id") == operation_id), {}
+        )
+        config = entry.get("config") or run.get("config") or {}
+        reasons = entry.get("reasons") or {}
+        why = (
+            "; ".join(str(value) for value in reasons.values())
+            if isinstance(reasons, dict)
+            else str(reasons)
+        )
+        rows.append(
+            {
+                "run": run_id,
+                "analysis": entry.get("question") or operation.get("title") or str(operation_id),
+                "operation": operation.get("title") or str(operation_id),
+                "settings": _settings(config, operation),
+                "why": why,
+                "used_in": used[run_id],
+            }
+        )
+    return rows
+
+
+def write_report(session: Any) -> Path:
+    """Write ``report.html``: the report with the app's boards and charts, in one file.
+
+    It holds a copy of every result it shows, so it opens offline, can be sent to others and
+    keeps working after the session ends. Call it after every change to the report.
+    """
+    doc = _load_report()
+    cited = [view["run"] for section in doc["sections"] for view in section["views"]]
+    run_ids = list(dict.fromkeys(cited))
+    script, style = _viewer()
+    snapshot = _snapshot(session, run_ids)
+    responses = snapshot["responses"]
+    base = f"/v1/sessions/{_id(session)}"
+    for section in doc["sections"]:
+        for run_id in section.get("based_on") or []:
+            # Supporting steps appear in the method table only: their run and module, no tables.
+            key = f"{base}/runs/{run_id}"
+            if key not in responses:
+                responses[key] = session._http.get_json(key)
+            module_key = f"/v1/modules/{responses[key]['module']}"
+            if module_key not in responses:
+                responses[module_key] = session._http.get_json(module_key)
+    payload = {
+        **doc,
+        "updated_at": _now(),
+        "session_id": _id(session),
+        "method": _method_rows(doc, responses, base),
+        "snapshot": snapshot,
+    }
+    data = json.dumps(payload, separators=(",", ":"), default=str).replace("</", "<\\/")
+    title = str(doc.get("title") or "Analysis report").replace("<", "&lt;")
+    safe_script = script.replace("</script", "<\\/script")
+    html = (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        f"<title>{title}</title><style>{style}</style></head><body>"
+        f"<div id='root'></div><script type='application/json' id='aie-report-data'>{data}</script>"
+        f"<script>{safe_script}</script></body></html>"
+    )
+    path = workdir() / REPORT_HTML
+    path.write_text(html, encoding="utf-8")
+    return path
+
+
 # ---------------------------------------------------------------------- figures
+
+
+FIGURE_INDEX = "index.json"
+
+
+def _figure_path(result: Any, filename: str | None, chart_id: str | None, suffix: str) -> Path:
+    """``figures/<operation>_<chart>[_suffix].html``, readable in chat (no run ids).
+
+    Drawing the same chart of the same run again overwrites its file; another run of the same
+    operation gets ``_2``, ``_3``, so an earlier answer's chart is not replaced.
+    """
+    figures = workdir() / FIGURES_DIR
+    figures.mkdir(exist_ok=True)
+    if filename:
+        return figures / (filename if filename.endswith(".html") else f"{filename}.html")
+    run = getattr(result, "run", None)
+    operation = str(getattr(run, "operation", "") or "result")
+    base = "_".join(part for part in (operation, chart_id or "chart", suffix) if part)
+    base = re.sub(r"[^A-Za-z0-9_.-]+", "-", base)
+    index_path = figures / FIGURE_INDEX
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else {}
+    run_id = _id(run) if run is not None else ""
+    name, number = base, 1
+    while index.get(name, run_id) != run_id:
+        number += 1
+        name = f"{base}_{number}"
+    index[name] = run_id
+    index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    return figures / f"{name}.html"
 
 
 def figure(
@@ -635,13 +1114,8 @@ def figure(
     example ``equipment_id="pump_1"``.
     """
     fig = result.plot(chart_id, **facets)
-    figures = workdir() / FIGURES_DIR
-    figures.mkdir(exist_ok=True)
     suffix = "_".join(f"{value}" for value in facets.values())
-    name = filename or "_".join(
-        part for part in (_id(result.run), chart_id or "chart", suffix) if part
-    )
-    path = figures / (name if name.endswith(".html") else f"{name}.html")
+    path = _figure_path(result, filename, chart_id, suffix)
     fig.write_html(str(path), include_plotlyjs="cdn")
     return path
 
@@ -673,10 +1147,7 @@ def fleet_figure(
         fig.update_layout(title=str(unit), height=340, margin={"t": 40, "b": 30})
         script = "cdn" if index == 0 else False
         panels.append(f"<div>{fig.to_html(full_html=False, include_plotlyjs=script)}</div>")
-    figures = workdir() / FIGURES_DIR
-    figures.mkdir(exist_ok=True)
-    name = filename or f"{_id(result.run)}_{chart_id or 'chart'}_fleet"
-    path = figures / (name if name.endswith(".html") else f"{name}.html")
+    path = _figure_path(result, filename, chart_id, "fleet")
     path.write_text(
         "<!doctype html><meta charset='utf-8'><title>"
         + (chart_id or "chart")

@@ -166,14 +166,16 @@ changed from the suggestion (and flags changes without a reason), summary, warni
 - To test sensitivity, change the seed (`seed=7`) or one config field and compare summaries;
   report both runs. A conclusion that flips with the seed is not a conclusion. Do this routinely
   after every search (`change_detection.tune`, `generate_alerts`, `state_mapping.optimise`): at
-  tens of trials the chosen settings can differ by seed.
+  tens of trials the chosen settings can differ by seed. Keep the check in the run log; mention
+  it in chat and the report only when the conclusion changes with the seed.
 - `result.to_dict()` is a JSON-safe record of a result (no table rows). An earlier run's result:
   `session.get_run(run_id).result()`.
 - **`aie-work/rerun.py` rebuilds the whole analysis in a new session.** `aie_log` rewrites it
   after the first recorded run and after every step: it loads the data the way you told
   `aie_log.source()` (upload, sample, or a database load), links events, then runs every
   recorded step with its final config and seed, chaining saved derived datasets. Record a
-  discarded trial with `in_rerun=False` to leave it out. `result.reproduce()` scripts name the
+  discarded trial with `in_rerun=False` to leave it out; when a later run replaces one already
+  recorded (a first tuning pass, a run with the wrong signals), call `aie_log.exclude(run_id)`. `result.reproduce()` scripts name the
   session and dataset ids, so they stop working once the session is gone; `rerun.py` does not.
   Before the session is deleted, run `rerun.py` once, confirm it gives the same numbers, and
   give the user its path.

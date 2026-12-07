@@ -1,0 +1,139 @@
+"""__TITLE__
+
+__DESCRIPTION__
+
+Runs the steps below on new data with every setting fixed as it was chosen in the analysis,
+so nothing is searched or tuned again and the same data always gives the same results.
+
+    python pipeline.py                         the data the analysis used
+    python pipeline.py --data LABEL=new.csv    new data for one input (repeat for each)
+    python pipeline.py --out results/          where to write (default: pipeline-output/<time>)
+
+Inputs: __INPUTS__.
+Needs the amygda-ai-engine-sdk package and AIENGINE_API_KEY (plus AIENGINE_BASE_URL for an
+on-prem or local server). Writes one CSV per output table and summary.json, and works in a
+temporary session that is deleted at the end.
+
+Exit code: 0 done, nothing needs attention; 2 done, __ATTENTION__; 1 failed (see summary.json).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from amygda_ai_engine_sdk import Client
+
+PLAN = __PLAN__
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _load(session, label, source, files, data):
+    path = files.get(label, source["value"])
+    if source["kind"] == "upload":
+        data[label] = session.upload(path, name=label)
+    elif source["kind"] == "upload_events":
+        data[label] = session.upload_events(path, name=label)
+    elif source["kind"] == "sample":
+        data[label] = session.load_sample(source["value"], name=label)
+    else:  # a database load: reads its passwords from os.environ
+        exec(source["value"], {"session": session, "data": data, "os": os})
+    if source.get("mapping"):
+        data[label].set_mapping(**source["mapping"])
+
+
+def _ref(ref, data):
+    return data[ref["source"]] if "source" in ref else data[ref["step"] + ":" + ref["saved"]]
+
+
+def run(files, out):
+    """Run every step; returns (needs attention, step summaries, files written, data end)."""
+    with Client() as client, client.session(name=PLAN["name"]) as session:
+        data = {}
+        for label, source in PLAN["sources"].items():
+            # Event logs are optional on new data: loaded only when given with --data.
+            if source["kind"] != "upload_events" or label in files:
+                _load(session, label, source, files, data)
+        for label, source in PLAN["sources"].items():
+            if source.get("events") in data and label in data:
+                data[label].link_events(data[source["events"]])
+        ends = [d.time_range[1] for d in data.values() if getattr(d, "time_range", None)]
+        latest = max(ends) if ends else None
+        if latest is not None and latest.tzinfo is not None:
+            # Result tables hold UTC times without a zone; compare like with like.
+            latest = latest.astimezone(timezone.utc).replace(tzinfo=None)
+        results, summaries, written = {}, {}, []
+        for step in PLAN["steps"]:
+            print(f"{step['label']}: {step['module']}.{step['operation']}", flush=True)
+            result = session.run(
+                step["module"],
+                step["operation"],
+                _ref(step["dataset"], data),
+                step["config"],
+                inputs={role: _ref(ref, data) for role, ref in step["inputs"].items()} or None,
+                seed=step["seed"],
+                save_derived=step["save"] or None,
+            )
+            results[step["label"]] = result
+            summaries[step["label"]] = result.summary
+            for name in step["save"]:
+                data[step["label"] + ":" + name] = session.dataset(result.saved_datasets[name])
+        for label, tables in PLAN["outputs"].items():
+            for table in tables:
+                path = out / f"{label}_{table}.csv"
+                results[label].table(table).to_csv(path, index=False)
+                written.append(path.name)
+        attention = False
+        if PLAN["attention"]:
+            scope = {"results": results, "data": data, "latest": latest}
+            attention = bool(eval(PLAN["attention"], scope))
+        return attention, summaries, written, latest
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=PLAN["title"])
+    parser.add_argument("--data", action="append", default=[], metavar="LABEL=PATH")
+    parser.add_argument("--out", type=Path, default=None)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as stop:  # usage errors exit 1: code 2 means "needs attention"
+        return 0 if stop.code in (0, None) else 1
+    files = dict(item.split("=", 1) for item in args.data if "=" in item)
+    unknown = sorted(set(files) - set(PLAN["sources"])) + [i for i in args.data if "=" not in i]
+    if unknown:
+        print(f"unknown input {unknown}; give LABEL=PATH with LABEL in {sorted(PLAN['sources'])}",
+              file=sys.stderr)
+        return 1
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    out = args.out or Path("pipeline-output") / stamp
+    out.mkdir(parents=True, exist_ok=True)
+    report = {"pipeline": PLAN["name"], "started_at": _now(), "inputs": files or "as analysed"}
+    try:
+        attention, summaries, written, latest = run(files, out)
+    except Exception as error:  # reported in summary.json and the exit code
+        report.update(status="failed", error=f"{type(error).__name__}: {error}", finished_at=_now())
+        (out / "summary.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+        print(f"failed: {report['error']}", file=sys.stderr)
+        return 1
+    report.update(
+        status="attention" if attention else "ok",
+        attention=PLAN["attention_note"] if attention else None,
+        data_until=str(latest) if latest else None,
+        finished_at=_now(),
+        outputs=written,
+        steps=summaries,
+    )
+    (out / "summary.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+    print(f"{report['status']}: {len(written)} file(s) in {out}")
+    return 2 if attention else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

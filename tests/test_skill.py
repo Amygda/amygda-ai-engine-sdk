@@ -56,7 +56,8 @@ EXPECTED_FILES = {
     "references/sessions-and-data.md",
     "references/method.md",
     "references/errors.md",
-    "references/write-up-template.md",
+    "references/report.md",
+    "references/pipeline.md",
     "references/conversation.md",
     "references/workflows/data-quality.md",
     "references/workflows/change-detection.md",
@@ -66,6 +67,9 @@ EXPECTED_FILES = {
     "references/workflows/prognostics.md",
     "references/workflows/health-review.md",
     "scripts/aie_log.py",
+    "scripts/pipeline_template.py.txt",
+    "assets/report-viewer.js",
+    "assets/report-viewer.css",
 }
 
 EXPECTED_NOTEBOOKS = {
@@ -570,6 +574,7 @@ def load_aie_log() -> ModuleType:
 
 class FakeRun:
     id = "run_1"
+    operation = "tune"
 
 
 class FakeResult:
@@ -932,11 +937,17 @@ def test_aie_log_fleet_figure_and_review_page(
 
     fleet = aie_log.fleet_figure(PlotResult(), "confidence_series")
     html = fleet.read_text()
-    assert fleet.name == "run_1_confidence_series_fleet.html"
+    assert fleet.name == "tune_confidence_series_fleet.html"  # no run ids in chat paths
     assert html.count("plotly-graph-div") == 2 and html.index("p1") < html.index("p2")
+    assert aie_log.fleet_figure(PlotResult(), "confidence_series") == fleet  # redrawn in place
+    other = PlotResult()
+    other.run = type("R", (), {"id": "run_2", "operation": "tune"})()
+    assert aie_log.fleet_figure(other, "confidence_series").name == (
+        "tune_confidence_series_fleet_2.html"
+    )
     page = aie_log.review_page("Review", [("Changes", fleet)])
     assert "<h2>Changes</h2>" in page.read_text()
-    assert "src='run_1_confidence_series_fleet.html'" in page.read_text()
+    assert "src='tune_confidence_series_fleet.html'" in page.read_text()
 
 
 def test_aie_log_profile_is_kept_across_sessions(
@@ -1036,3 +1047,317 @@ def test_aie_log_quality_card_mirrors_the_health_report() -> None:
     assert "Needs a look** (4 of 4 features): `flow` never changes; and 3 more." in (
         aie_log.quality_card(QualityResult(), max_features=1)
     )
+    focused = aie_log.quality_card(QualityResult(), modules=["change_detection"])
+    assert "Change Detection" in focused and "Prognostics (RUL)" not in focused
+
+
+class FakeHttp:
+    """Answers the report snapshot's API calls from a small fixed set of responses."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.rows = [["p1", 1.0], ["p2", 2.0], ["p3", 3.0]]
+        self.responses: dict[str, Any] = {
+            "/v1/meta/chart-spec": {"version": 1},
+            "/v1/modules": {"data": []},
+            "/v1/sessions/ses_1/runs": {"data": [{"id": "run_1"}, {"id": "run_other"}]},
+            "/v1/sessions/ses_1/runs/run_1": {
+                "id": "run_1",
+                "module": "change_detection",
+                "operation": "tune",
+                "dataset_id": "ds_1",
+            },
+            "/v1/sessions/ses_1/runs/run_0": {
+                "id": "run_0",
+                "module": "change_detection",
+                "operation": "tune",
+            },
+            "/v1/sessions/ses_1/runs/run_1/result": {"tables": [{"name": "scores"}], "charts": []},
+            "/v1/sessions/ses_1/datasets/ds_1": {"id": "ds_1"},
+            "/v1/modules/change_detection": {
+                "operations": [
+                    {
+                        "id": "tune",
+                        "title": "Tune detection",
+                        "default_config": {"objective": "f1", "features": None, "n_trials": 120},
+                        "config_schema": {
+                            "properties": {"objective": {"title": "Optimisation metric"}}
+                        },
+                    }
+                ]
+            },
+        }
+
+    def get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        self.calls.append(path)
+        if path.endswith("/tables/scores"):
+            offset, limit = (params or {})["offset"], (params or {})["limit"]
+            return {
+                "columns": [{"name": "equipment_id"}, {"name": "score"}],
+                "rows": self.rows[offset : offset + limit],
+                "total_rows": len(self.rows),
+            }
+        return json.loads(json.dumps(self.responses[path]))
+
+
+def test_aie_log_report_sections_replace_in_place_and_write_one_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "work"))
+    viewer = tmp_path / "viewer"
+    viewer.mkdir()
+    (viewer / "report-viewer.js").write_text("var a='</script>';", encoding="utf-8")
+    (viewer / "report-viewer.css").write_text("body{}", encoding="utf-8")
+    monkeypatch.setenv("AIE_REPORT_VIEWER", str(viewer))
+    aie_log = load_aie_log()
+    monkeypatch.setattr(aie_log, "TABLE_PAGE", 2)
+    aie_log.record(
+        FakeResult(), question="When did the pumps change?", reasons={"o": "fewer misses"}
+    )
+
+    aie_log.report_header("Pumps", summary="**Pump 2 first.**")
+    aie_log.report_section("data", "The data", "Complete.")
+    aie_log.report_section("changes", "When they changed", "Old text.")
+    aie_log.report_section(
+        "changes",
+        "When they changed",
+        "New text.",
+        [aie_log.view(FakeResult(), chart="scores", caption="look here")],
+        based_on=["run_0"],
+    )
+    aie_log.report_section("first", "First", after="data")
+    aie_log.report_section("first", "First", before="data")
+    assert [section["id"] for section in aie_log.report()["sections"]] == [
+        "first",
+        "data",
+        "changes",
+    ]
+    doc = aie_log.report_remove("first")
+    assert [section["id"] for section in doc["sections"]] == ["data", "changes"]
+    assert doc["sections"][1]["body"] == "New text."
+    assert doc["sections"][1]["views"] == [
+        {"run": "run_1", "show": "chart", "chart": "scores", "caption": "look here"}
+    ]
+    assert aie_log.view("run_1", tab="Matches")["show"] == "tab"
+
+    session = FakeSession()
+    session._http = FakeHttp()  # type: ignore[attr-defined]
+    path = aie_log.write_report(session)
+    html = path.read_text(encoding="utf-8")
+    assert path.name == "report.html" and html.count("</script>") == 2
+    data = re.search(r"id='aie-report-data'>(.*?)</script>", html, re.S)
+    assert data is not None
+    payload = json.loads(data.group(1).replace("<\\/", "</"))
+    snapshot = payload["snapshot"]
+    # Only the runs the report shows are copied, with their whole tables, paged.
+    assert snapshot["tables"]["run_1/scores"]["rows"] == session._http.rows
+    assert snapshot["responses"]["/v1/sessions/ses_1/runs"]["data"] == [{"id": "run_1"}]
+    assert "/v1/sessions/ses_1/runs/run_0/result" not in snapshot["responses"]
+    # The method table: logged steps behind a section, settings that differ from the defaults.
+    assert payload["method"] == [
+        {
+            "run": "run_1",
+            "analysis": "When did the pumps change?",
+            "operation": "Tune detection",
+            "settings": ["Optimisation metric: recall", "Features: t"],
+            "why": "fewer misses",
+            "used_in": ["When they changed"],
+        },
+        {
+            "run": "run_0",
+            "analysis": "Tune detection",
+            "operation": "Tune detection",
+            "settings": [],
+            "why": "",
+            "used_in": ["When they changed"],
+        },
+    ]
+
+
+def test_aie_log_settings_read_as_text() -> None:
+    aie_log = load_aie_log()
+    assert aie_log._plain(None) == "automatic"
+    assert aie_log._plain(True) == "yes"
+    assert aie_log._plain(0.30) == "0.30"
+    assert aie_log._plain(list("abcdefgh")) == "a, b, c, d, e, f and 2 more"
+    operation = {
+        "default_config": {"ewma": None},
+        "config_schema": {
+            "properties": {
+                "ewma": {
+                    "title": "EWMA settings",
+                    "items": {"properties": {"weight": {"title": "Weight", "default": 0.3}}},
+                }
+            }
+        },
+    }
+    config = {"ewma": [{"feature": "t", "weight": 0.3}, {"feature": "p", "weight": 0.5}]}
+    assert aie_log._settings(config, operation) == [
+        "EWMA settings, t: defaults",
+        "EWMA settings, p: Weight 0.50",
+    ]
+
+
+def test_aie_log_exclude_leaves_a_replaced_run_out_of_rerun(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    aie_log.record(FakeResult(), question="first try")
+    aie_log.exclude("run_1")
+    assert aie_log.runs()[0]["in_rerun"] is False
+    with pytest.raises(KeyError):
+        aie_log.exclude("run_9")
+
+
+class PipelineEntry(FakeResult):
+    """A recorded result with the fields the pipeline reads."""
+
+    def __init__(self, run_id: str, operation: str, dataset_id: str, **extra: Any) -> None:
+        self.run = type("R", (), {"id": run_id, "operation": operation})()
+        self.entry = {
+            "run_id": run_id,
+            "module": "change_detection",
+            "operation": operation,
+            "dataset_id": dataset_id,
+            "config": {"objective": "f1", "prediction_threshold": None},
+            "provenance": {"seed": 7},
+            **extra,
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.entry)
+
+
+class PipelineResult:
+    def __init__(self, summary: dict[str, Any], alerting: bool) -> None:
+        import pandas as pd
+
+        self.summary = summary
+        self.saved_datasets = {"change_scores": "ds_scores_new"}
+        end = pd.Timestamp("2026-03-01" if alerting else "2026-02-01")
+        self._alerts = pd.DataFrame({"equipment_id": ["d1"], "end_time": [end]})
+
+    def table(self, name: str) -> Any:
+        return self._alerts
+
+
+class PipelineDataset:
+    def __init__(self) -> None:
+        from datetime import datetime, timezone
+
+        self.time_range = (datetime(2025, 1, 1), datetime(2026, 3, 1, tzinfo=timezone.utc))
+        self.calls: list[Any] = []
+
+    def set_mapping(self, **mapping: Any) -> None:
+        self.calls.append(("mapping", mapping))
+
+    def link_events(self, events: Any) -> None:
+        self.calls.append(("events", events))
+
+
+class PipelineSession:
+    def __init__(self, alerting: bool, fail: bool) -> None:
+        self.alerting, self.fail = alerting, fail
+        self.runs: list[tuple[str, Any, dict[str, Any]]] = []
+
+    def __enter__(self) -> PipelineSession:
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        return None
+
+    def upload(self, path: str, name: str) -> PipelineDataset:
+        return PipelineDataset()
+
+    def upload_events(self, path: str, name: str) -> str:
+        return f"events:{path}"
+
+    def dataset(self, dataset_id: str) -> str:
+        return f"dataset:{dataset_id}"
+
+    def run(self, module: str, operation: str, dataset: Any, config: Any, **kw: Any) -> Any:
+        if self.fail:
+            raise RuntimeError("server down")
+        self.runs.append((operation, dataset, dict(config)))
+        return PipelineResult({"op": operation}, self.alerting)
+
+
+def test_aie_log_pipeline_fixes_found_values_and_runs_on_new_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import runpy
+
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "work"))
+    aie_log = load_aie_log()
+    session = FakeSession()
+    aie_log.save_state(session, doors="ds_doors", faults="ds_faults")
+    aie_log.source("faults", upload_events="faults.csv")
+    aie_log.source("doors", upload="doors.csv", mapping={"equipment_id": "id"}, events="faults")
+    tune = PipelineEntry("run_t", "tune", "ds_doors")
+    detect = PipelineEntry(
+        "run_d", "detect", "ds_doors", saved_datasets={"change_scores": "ds_scores"}
+    )
+    alerts = PipelineEntry(
+        "run_a",
+        "generate_alerts",
+        "ds_scores",
+        summary={"prediction_threshold": 5.0, "counter_threshold": 3},
+    )
+    for result in (tune, detect, alerts):
+        aie_log.record(result, question=result.run.operation)
+
+    with pytest.raises(ValueError, match="list that step before it"):
+        aie_log.write_pipeline({"alerts": alerts})
+    with pytest.raises(KeyError, match="no 'missing' to fix"):
+        aie_log.write_pipeline({"scores": detect, "alerts": alerts}, freeze={"alerts": ["missing"]})
+    path = aie_log.write_pipeline(
+        {"scores": detect, "alerts": alerts},
+        freeze={"alerts": ["prediction_threshold", "counter_threshold"]},
+        outputs={"alerts": ["alerts"]},
+        attention='(results["alerts"].table("alerts")["end_time"] >= latest).any()',
+        attention_note="a door is alerting",
+        title="Door alerts",
+    )
+    text = path.read_text(encoding="utf-8")
+    assert path.name == "pipeline.py" and "run_t" not in text  # tuning is not repeated
+    assert "2 done, a door is alerting" in text
+    compile(text, str(path), "exec")
+    namespace = runpy.run_path(str(path))
+    plan = namespace["PLAN"]
+    assert [step["label"] for step in plan["steps"]] == ["scores", "alerts"]
+    assert plan["steps"][0]["save"] == ["change_scores"]
+    assert plan["steps"][1]["dataset"] == {"step": "scores", "saved": "change_scores"}
+    assert plan["steps"][1]["config"] == {
+        "objective": "auto",
+        "prediction_threshold": 5.0,
+        "counter_threshold": 3,
+    }
+    assert plan["steps"][0]["config"]["objective"] == "f1"  # not fixed: left as analysed
+    assert plan["steps"][0]["seed"] == 7
+
+    def main_with(alerting: bool, fail: bool, *argv: str) -> tuple[int, dict[str, Any]]:
+        fake = PipelineSession(alerting, fail)
+        client = type(
+            "C",
+            (),
+            {
+                "__enter__": lambda self: self,
+                "__exit__": lambda self, *exc: None,
+                "session": lambda self, name: fake,
+            },
+        )
+        out = tmp_path / f"out-{alerting}-{fail}"
+        code = namespace["main"].__globals__
+        code["Client"] = client
+        status = namespace["main"]([*argv, "--out", str(out)])
+        return status, json.loads((out / "summary.json").read_text())
+
+    status, summary = main_with(False, False, "--data", "doors=new.csv")
+    assert status == 0 and summary["status"] == "ok" and summary["outputs"] == ["alerts_alerts.csv"]
+    assert summary["inputs"] == {"doors": "new.csv"} and summary["data_until"].startswith("2026-03")
+    status, summary = main_with(True, False)
+    assert status == 2 and summary["attention"] == "a door is alerting"
+    status, summary = main_with(False, True)
+    assert status == 1 and summary["error"] == "RuntimeError: server down"
+    assert namespace["main"](["--data", "nope=x.csv"]) == 1

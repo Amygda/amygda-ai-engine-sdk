@@ -121,6 +121,10 @@ manual = session.change_detection.detect(
   of changes outside them. Any trial inside the limits beats them.
 - In `generate_alerts`, `tp` and `fn` count **events**, `fp` counts **alerts**; `tp + fp` is not
   the number of alerts. Lead times are days from alert start to event.
+- With several features, `tune` and `detect` count `tp`, `fn` and `events_detectable` **per
+  feature** (3 features and 23 events give 69). Report per-feature counts ("lock force warned
+  before 23 of 23 faults"), never the pooled total as faults. `generate_alerts` counts each
+  event once.
 - Settings found by `tune` apply to all equipment.
 - With few events (under five or so), metrics swing with a single event; say so and quote the
   counts, not just percentages.
@@ -140,6 +144,9 @@ Add when they help: `changes` (where each change starts and its size), `alert_co
 Use the answer format in `../../SKILL.md`, in the language of the user's profile.
 
 - Headline: when and on which equipment the changes happened, and in which direction.
+- The alert score has no unit. For plain language call it a warning score and give its alert
+  level and how many days in a row it must hold ("alerts when the score stays at 5 or above for
+  3 days").
 - Bullets: how they relate to events (recall, precision, lead time, with counts); which feature
   drives alerts; a warning only if it changes the conclusion.
 - Closing question, one recommendation: pattern search on a striking change, state mapping to

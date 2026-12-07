@@ -17,7 +17,7 @@ choices need their knowledge: thresholds, signals, events).
 | 6 | Signals that trend before events (if events) | `features.md` (trendability) | which signal to forecast |
 | 7 | Remaining life to the real limit | `prognostics.md` | ranking of equipment |
 | 8 | Similar past episodes for the worst asset (optional) | `pattern-search.md` | precedent |
-| 9 | Report | `../write-up-template.md` | the user |
+| 9 | Report | `../report.md` | the user |
 
 Skip steps that do not apply (no events: skip 6 and score changes by count; no known limit:
 ask, or present prognostics as relative to a placeholder). Each step is still run with its own
@@ -79,27 +79,12 @@ The threshold (5.0 above) stands for the real limit the user gave you.
 
 ## Charts
 
-Save each step's primary chart as it runs (each workflow names it; use
-`aie_log.fleet_figure` for fleet charts), then collect them in order for the write-up:
-
-```python
-page = aie_log.review_page(
-    "Fleet health review",
-    [
-        ("Data quality", aie_log.figure(quality, "fitness")),
-        ("Operating states", aie_log.figure(states, "state_map")),
-        ("What drives each state", aie_log.figure(impact, "feature_importance")),
-        ("Changes per pump", aie_log.fleet_figure(tuned, "confidence_series")),
-        ("Remaining life", aie_log.figure(rul, "rul_by_equipment")),
-    ],
-)
-```
-
-Give the user the page's path with the report. In chat, show the charts each answer needs, as
-everywhere else.
+Show each step's primary chart in chat as it runs (each workflow names it; use
+`aie_log.fleet_figure` for fleet charts), and add the step's result to the report as you go.
 
 ## Output
 
-A report per `../write-up-template.md`: an executive summary with the 3-5 findings that matter
-(each with numbers and run ids), an equipment table ranked by urgency (status, remaining life,
-alerts, notable changes), the method (configs and reasons), caveats, and the run log.
+The report (`../report.md`), kept current through the review: a summary with the 3-5 findings
+that matter, a section ranking the equipment by urgency (status, remaining life, alerts,
+notable changes) with every unit in its table, a section per step that supports it, and
+"What to keep in mind" for thin evidence.

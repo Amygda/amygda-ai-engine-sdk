@@ -22,12 +22,11 @@ give the same numbers, and every number you report can be re-run by someone else
    operation)` first.
 3. **Read before you interpret.** Look at `result.warnings` (and `diagnostics`) before you
    explain a result. In chat, repeat only the warnings that change the conclusion; the rest go
-   in the run log and the write-up.
+   in the run log and the report.
 4. **Record everything.** Log each run with `scripts/aie_log.py` (config, reasons, provenance,
    reproduce script, the standalone `rerun.py`; import it after
    `sys.path.insert(0, "<this skill's folder>/scripts")`). Run ids, config changes and their
-   reasons belong in the run log and the write-up; cite a run id in chat only when the user
-   asks.
+   reasons belong in the run log; cite a run id in chat only when the user asks.
 5. **Protect the user.** Never print, log or write the API key. Ending a session deletes its
    data, so ask first. End it with `session.delete()`: sessions in this skill are created with
    `keep=True`, and `close()` leaves a kept session (and its data) on the server until its TTL.
@@ -91,10 +90,9 @@ guess a limit; ask for the real engineering value.
 
 ### Health check on new data
 
-Every new dataset gets `data_understanding.quality_summary` first, without asking. Show its
-status breakdown, exactly as `aie_log.quality_card(result)` returns it (the verdict, the four
-ratings with their numbers, what the data is ready for, and the features that need a look),
-then one sentence on what it means for the user's goal. If the verdict is `poor`, or the goal's
+Every new dataset gets `data_understanding.quality_summary` without asking, right after the start
+questions. Show `aie_log.quality_card(result, modules=[...])` as it is, with the goal's modules
+only, then one sentence on what it means for the goal. If the verdict is `poor`, or the goal's
 next step is "Not yet" in the card, stop there and ask how to proceed.
 
 ### Speak to the user's profile
@@ -121,29 +119,31 @@ the evidence. Details and an example answer: `references/conversation.md`.
    `references/method.md` §4).
 7. `aie_log.record(result, question=..., reasons=..., suggestion=suggestion)`.
 8. Save the charts that show the answer (`aie_log.figure`, or `aie_log.fleet_figure` for a
-   fleet) and answer in the format below.
+   fleet), update the report (`references/report.md`), then answer in the format below.
 
 ### Answer format: short enough to take in at a glance
 
 - **Lead** with one sentence of at most 25 words that answers the question, with its key
   number. No preamble ("Great", "I ran..."), no restating the question.
 - **At most three bullets**, each under 15 words. When comparing units, a table of at most six
-  rows beats bullets; the full list goes in the write-up.
+  rows beats bullets; the full list goes in the report.
 - **Charts**: as many as the answer needs, primary chart first (each workflow page names it).
-  One line each: a caption that says what to look for, and the path. Three or more charts: also
-  collect them with `aie_log.review_page` and give that path.
+  One line each: a caption that says what to look for, and the path.
+- **Report**: one line with its path when a section was added or a conclusion changed. The
+  answer stands without it; the report adds the boards and detail, never the answer.
 - **Progress** through the goal on one line, for example
   `Fleet condition: ✓ health check → **operating states** → what drives them`.
-- **Close** with one question that carries your recommended next step, normally the goal's
-  next step ("Shall I find what drives each state?"), not a menu.
+- **Close** with one question carrying your recommended next step, normally the goal's next
+  ("Shall I find what drives each state?"), not a menu; if that step needs a choice (signals, a
+  limit), ask it here, recommended option first. After the goal's last step, offer a pipeline.
 
 Leave out of chat: run ids, configs and their reasons, method narration beyond the profile's
 level, warnings that do not change the conclusion, and lists of everything you could do next.
-These go in the run log and the write-up. The limits hold for every profile: a technical profile
+These go in the run log and the report. The limits hold for every profile: a technical profile
 changes the words, not the length (the method is one of the three bullets). No paragraphs
 between the parts; apart from tables, charts and the health card, stay under 100 words.
 
 ## Reporting and failures
 
-- Final write-ups follow `references/write-up-template.md`.
+- The report (`aie-work/report.html`): `references/report.md`; the pipeline: `references/pipeline.md`.
 - Errors, failed runs and what to do about them: `references/errors.md`.
