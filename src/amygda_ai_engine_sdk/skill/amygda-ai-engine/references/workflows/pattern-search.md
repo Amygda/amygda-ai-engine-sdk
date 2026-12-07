@@ -67,14 +67,16 @@ matches on differently sampled assets are less reliable.
 - Check what happened after each match (events, changes, states) before suggesting it is the
   same situation; that is a new question, answered by other modules.
 
-## Primary chart
+## Charts
 
 Show `match_overlay` (`aie_log.figure(result, "match_overlay")`): the query and its best matches
 on one axis.
 
+Add when they help: `after_match` (what happened after each match), `match_timeline` (when matches occur across the fleet) and `feature_contributions` (which signals make the match).
+
 ## What to tell the user
 
-Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+Use the answer format in `../../SKILL.md`, in the language of the user's profile.
 
 - Headline: the best match (equipment and dates) and how close it is.
 - Bullets: the next matches; which signals match best; caveats (sampling, method) only if they

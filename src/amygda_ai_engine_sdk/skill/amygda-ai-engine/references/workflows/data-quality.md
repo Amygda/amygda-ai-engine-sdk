@@ -78,19 +78,32 @@ profile.table("alerts")  # constant columns, skew, highly correlated pairs, dupl
 - `rows_dropped_unparsed_timestamp` and `duplicates_dropped` show what the mapping removed;
   non-zero values deserve a sentence in the report.
 
-## Primary chart
+## The status card
 
-Data quality runs silently before the user's question (see the intake in `../../SKILL.md`). Show no
-chart unless the user asked about quality or the verdict is `poor`; then show `fitness`
-(`aie_log.figure(result, "fitness")`), which says what each analysis can use.
+On new data the health check is shown, not summarised: print `aie_log.quality_card(quality)`
+and pass it to the user as it is. It mirrors the app's health report: the verdict and what
+drives it, the four ratings (missing data, outliers, sensors, sampling) with the number behind
+each, what the data is ready for, and the features that need a look.
+
+```python
+print(aie_log.quality_card(quality))
+```
+
+## Charts
+
+None by default; the card carries the answer. When the user asks about quality, or a rating is
+poor, add the chart for what went wrong: `missing_by_column` or `availability_heatmap` (from
+`missing_data`) for gaps, `outlier_heatmap` (from `outliers`) for outliers, `stuck_sensors` for
+stuck or silent sensors, `equipment_overview` for sampling.
 
 ## What to tell the user
 
-One line by default: the verdict and the one issue that matters most for the planned analysis
-(for example "Data is acceptable; vibration is 40 % empty, so it is left out."). When the user
-asked about quality, or the verdict is `poor`: keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question. The bullets are the worst
-ratings with their percentages and what to exclude; the question proposes the workflow that
-answers their actual question.
+The card, then one sentence on what it means for the user's goal, in the language of their
+profile (for example "Good enough for the state map; vibration is left out because it is 40 %
+empty."), then the closing question with the goal's next step. If the verdict is `poor`, or the
+goal's next analysis is "Not yet", stop and ask: fix the data, narrow `features`, or go on with
+care. When the user asked about quality itself, follow the answer format in `../../SKILL.md`
+below the card: the bullets say what to exclude or fix.
 
 ## Before choosing a module
 

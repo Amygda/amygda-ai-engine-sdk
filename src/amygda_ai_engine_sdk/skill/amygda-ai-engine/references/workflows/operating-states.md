@@ -93,15 +93,17 @@ long. A `score` (0-1) compares maps of the same data only.
   "high flow, high pressure" = high load) and say that the naming is your interpretation.
 - `states_over_time` (chart) shows when each asset was in which state; use it to answer "when".
 
-## Primary chart
+## Charts
 
 Show `state_map` (`aie_log.figure(result, "state_map")`); when the question is about when or
 how long, show `states_over_time` as a fleet figure instead (`aie_log.fleet_figure(result,
 "states_over_time")`). For explainability, show `feature_importance`.
 
+Add when they help: `cluster_sizes` and `time_in_state` (how much time each state takes), `state_transitions` (how units move between states); for explainability `distributions` (how the top signals differ by state); for a data-science profile `quality`.
+
 ## What to tell the user
 
-Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+Use the answer format in `../../SKILL.md`, in the language of the user's profile.
 
 - Headline: how many states, and what sets each apart (top features with direction).
 - Bullets: how distinct and stable they are (score, noise share, stability when checked); when

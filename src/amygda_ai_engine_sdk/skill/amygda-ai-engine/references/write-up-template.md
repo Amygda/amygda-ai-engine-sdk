@@ -4,6 +4,11 @@ Use this structure for any write-up longer than a chat answer (health reviews, h
 anything the user will share). Every number carries the run id it came from. Mark anything
 computed outside ai-engine.
 
+Write it for the user's profile (`aie_log.profile()`): for plain language, the Answer and
+Findings use everyday words and the "How it was analysed" table moves to an appendix; for a
+data-science profile, keep it in place and name the methods. Every profile gets every number
+and run id: they are what makes the report repeatable.
+
 ```markdown
 # <Asset / fleet> - <question in the user's words>
 
@@ -48,5 +53,5 @@ The run log has everything the "How it was analysed" table needs:
 `python SKILL_DIR/scripts/aie_log.py runs` lists runs, `... show <run_id>` prints one with its
 config, `changed_from_suggestion` and reasons.
 
-Short chat answers use the same rules in miniature: the answer, the numbers with run ids, the
-caveats, and the next steps.
+Chat answers do not follow this template: they use the answer format in `../SKILL.md`, with
+no run ids unless the user asks.

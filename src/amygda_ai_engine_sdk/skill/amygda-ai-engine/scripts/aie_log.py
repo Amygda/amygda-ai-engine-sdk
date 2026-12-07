@@ -4,7 +4,8 @@ Agents usually run one short Python process per step, so the session id, the dat
 record of every run have to live on disk between steps. Everything is kept in one work folder,
 ``aie-work/`` in the current directory (override with the ``AIE_WORKDIR`` environment variable):
 
-- ``state.json``: session id and name, API base URL, dataset ids by label. Never the API key.
+- ``state.json``: session id and name, API base URL, dataset ids by label, the user's intake
+  answers (:func:`set_profile`). Never the API key.
 - ``runs.jsonl``: one JSON line per recorded run: the question it answered, the config used,
   what was changed from the suggestion and why, summary, warnings and provenance.
 - ``reproduce/<run_id>.py``: a script that re-runs that one analysis in the same session
@@ -87,16 +88,29 @@ def save_state(session: Any = None, **datasets: Any) -> dict[str, Any]:
         session_id = _id(session)
         if state.get("session_id") not in (None, session_id):
             state["datasets"] = {}
+            state["derived"] = {}
         state["session_id"] = session_id
         state["session_name"] = getattr(session, "name", None)
         client = getattr(session, "client", None)
         base_url = getattr(client, "base_url", None)
         if base_url:
             state["base_url"] = str(base_url)
+    derived_added = False
     for label, dataset in datasets.items():
         state["datasets"][label] = _id(dataset)
+        # A dataset saved from a run's output remembers the run, so rerun.py can recreate it
+        # whether it was saved before or after the run was recorded.
+        origin = getattr(dataset, "source", None) or {}
+        if isinstance(origin, dict) and origin.get("type") == "derived" and origin.get("run_id"):
+            state.setdefault("derived", {})[_id(dataset)] = {
+                "run_id": str(origin["run_id"]),
+                "name": str(origin.get("name") or ""),
+            }
+            derived_added = True
     state["updated_at"] = _now()
     (workdir() / STATE_FILE).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    if derived_added and (workdir() / RUNS_FILE).is_file():
+        write_rerun()
     return state
 
 
@@ -283,6 +297,14 @@ def _rerun_script(state: dict[str, Any], entries: list[dict[str, Any]]) -> str:
     for label, entry in sources.items():
         if entry.get("events"):
             lines.append(f"data[{label!r}].link_events(data[{entry['events']!r}])")
+    by_run: dict[str, dict[str, str]] = {}
+    for dataset_id, origin in (state.get("derived") or {}).items():
+        by_run.setdefault(origin["run_id"], {})[origin["name"]] = dataset_id
+    for entry in entries:
+        entry["saved_datasets"] = {
+            **by_run.get(str(entry.get("run_id")), {}),
+            **(entry.get("saved_datasets") or {}),
+        }
     saved_label: dict[str, str] = {}
     for entry in entries:
         for name, dataset_id in (entry.get("saved_datasets") or {}).items():
@@ -397,6 +419,208 @@ def progress(label: str) -> Any:
         )
 
     return show
+
+
+# ---------------------------------------------------------------------- the user
+
+
+def set_profile(**answers: Any) -> dict[str, Any]:
+    """Remember the intake answers (role, statistics comfort, goal, ...) for later steps.
+
+    For example ``set_profile(role="reliability engineer", statistics="plain", goal="fleet
+    condition")``. Answers are merged into what is already saved and survive a new session;
+    ``None`` values are ignored. Returns the saved profile.
+    """
+    state = load_state()
+    saved = dict(state.get("profile") or {})
+    saved.update({key: value for key, value in answers.items() if value is not None})
+    state["profile"] = saved
+    (workdir() / STATE_FILE).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    return saved
+
+
+def profile() -> dict[str, Any]:
+    """Return the saved intake answers (empty until :func:`set_profile` is called)."""
+    return dict(load_state().get("profile") or {})
+
+
+# ---------------------------------------------------------------- health check
+
+_RATING = {"good": "✓ Good", "acceptable": "! Acceptable", "poor": "✕ Poor"}
+_READY = {"ready": "✓ Ready", "caution": "! With care", "blocked": "✕ Not yet"}
+_CHECKS = {
+    "missing_rating": "missing data",
+    "outlier_rating": "outliers",
+    "sensor_rating": "sensors",
+    "sampling_rating": "sampling",
+}
+
+
+def _num(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else number
+
+
+def _fmt(value: Any) -> str:
+    number = _num(value)
+    if number is None:
+        return "-"
+    if number == int(number):
+        return f"{int(number):,}"
+    return f"{number:,.2f}" if abs(number) < 1 else f"{number:,.1f}"
+
+
+def _interval(seconds: Any) -> str:
+    value = _num(seconds)
+    if value is None:
+        return "-"
+    for size, unit in ((86400, "day"), (3600, "h"), (60, "min")):
+        if value >= size:
+            amount = _fmt(round(value / size, 1))
+            return f"{amount} {unit}{'s' if unit == 'day' and amount != '1' else ''}"
+    return f"{_fmt(value)} s"
+
+
+def _rows(result: Any, name: str) -> list[dict[str, Any]]:
+    if name not in getattr(result, "table_names", []):
+        return []
+    rows: list[dict[str, Any]] = result.table(name).to_dict("records")
+    return rows
+
+
+def _features_to_check(result: Any) -> list[tuple[int, str, str]]:
+    """(severity, feature, problems) for every feature with a problem, worst first."""
+    config = getattr(result, "config", {}) or {}
+    missing_limit = _num(config.get("missing_good_below_pct"))
+    outlier_limit = _num(config.get("outlier_good_below_pct"))
+    missing_poor = _num(config.get("missing_acceptable_below_pct"))
+    outlier_poor = _num(config.get("outlier_acceptable_below_pct"))
+    sensors: dict[str, dict[str, set[str]]] = {}
+    for row in _rows(result, "stuck_sensors"):
+        kinds = sensors.setdefault(str(row.get("feature")), {})
+        kinds.setdefault(str(row.get("issue")), set()).add(str(row.get("equipment_id")))
+    found = []
+    for row in _rows(result, "column_summary"):
+        if row.get("role") != "feature":
+            continue
+        name = str(row.get("column"))
+        problems: list[str] = []
+        severity = 0
+        if row.get("is_constant") is True:
+            problems.append("never changes")
+            severity = 2
+        for issue, label in (
+            ("flatlined", "flat"),
+            ("stuck", "stuck"),
+            ("not_reporting", "silent"),
+        ):
+            units = sensors.get(name, {}).get(issue)
+            if units:
+                problems.append(f"{label} on {len(units)} equipment")
+                severity = max(severity, 1 if issue == "not_reporting" else 2)
+        for key, limit, poor, label in (
+            ("missing_pct", missing_limit, missing_poor, "missing"),
+            ("outlier_pct", outlier_limit, outlier_poor, "outliers"),
+        ):
+            value = _num(row.get(key))
+            if value is not None and limit is not None and value >= limit:
+                problems.append(f"{_fmt(value)} % {label}")
+                severity = max(severity, 2 if poor is not None and value >= poor else 1)
+        if problems:
+            found.append((severity, name, ", ".join(problems)))
+    return sorted(found, key=lambda item: (-item[0], item[1]))
+
+
+def quality_card(result: Any, max_features: int = 5) -> str:
+    """The health check as a short status breakdown, in Markdown, ready to show the user.
+
+    ``result`` is a ``data_understanding.quality_summary`` result. The card has the verdict
+    and what drives it, the four ratings (missing data, outliers, sensors, sampling) with the
+    number behind each, which analyses the data is ready for, and the features that need a
+    look (at most ``max_features``; the rest are counted). Every value is read from the result.
+    """
+    s = result.summary
+    verdict = str(s.get("verdict") or "")
+    drivers = [
+        label for key, label in _CHECKS.items() if verdict != "good" and s.get(key) == verdict
+    ]
+    which = (
+        " and ".join([", ".join(drivers[:-1]), drivers[-1]])
+        if len(drivers) > 1
+        else "".join(drivers)
+    )
+    if verdict == "good":
+        headline = "the data is good enough to analyse."
+    elif verdict == "poor":
+        headline = f"the data needs attention: {which} rated poor."
+    else:
+        headline = f"usable, with {which} worth checking."
+    equipment = int(_num(s.get("equipment_count")) or 0)
+    span = " to ".join(str(s.get(key) or "")[:10] for key in ("time_start", "time_end"))
+    lines = [
+        f"**Data health: {_RATING.get(verdict, verdict)}**: {headline}",
+        f"{_fmt(s.get('rows'))} rows · {equipment} equipment · "
+        f"{_fmt(s.get('feature_count'))} features · {span}",
+        "",
+        "| Check | Status | What was found |",
+        "|---|---|---|",
+    ]
+    typical = _num(s.get("missing_pct_typical_equipment"))
+    batched = int(_num(s.get("batched_equipment_count")) or 0)
+    irregular = int(_num(s.get("irregular_equipment_count")) or 0)
+    sampling = [
+        f"{batched} of {equipment} record in bursts" if batched else "",
+        f"{irregular} of {equipment} irregular" if irregular else "",
+    ]
+    found = {
+        "missing_rating": f"{_fmt(s.get('missing_pct_features'))} % of feature values missing"
+        + (f" (typical equipment {_fmt(typical)} %)" if typical is not None else ""),
+        "outlier_rating": f"{_fmt(s.get('outlier_pct'))} % of readings outside the normal range",
+        "sensor_rating": f"{_fmt(s.get('stuck_sensor_count') or 0)} stuck or flat, "
+        f"{_fmt(s.get('not_reporting_count') or 0)} long silences",
+        "sampling_rating": f"a reading every {_interval(s.get('median_interval_seconds'))}; "
+        + ("; ".join(part for part in sampling if part) or "regular on every equipment"),
+    }
+    for key, label in _CHECKS.items():
+        rating = str(s.get(key) or "")
+        lines.append(
+            f"| {label.capitalize()} | {_RATING.get(rating, rating or '-')} | {found[key]} |"
+        )
+    ready = _rows(result, "fitness")
+    if ready:
+        lines += ["", "| Ready for | Status | Why |", "|---|---|---|"]
+        for row in ready:
+            status = str(row.get("status") or "")
+            reasons = str(row.get("reasons") or "").strip() or "-"
+            title = row.get("title") or row.get("module")
+            lines.append(f"| {title} | {_READY.get(status, status)} | {reasons} |")
+    features = _features_to_check(result)
+    if features:
+        shown = "; ".join(f"`{name}` {problems}" for _, name, problems in features[:max_features])
+        more = len(features) - max_features
+        lines += [
+            "",
+            f"**Needs a look** ({len(features)} of {_fmt(s.get('feature_count'))} features): "
+            + shown
+            + (f"; and {more} more" if more > 0 else "")
+            + ".",
+        ]
+    dropped = [
+        f"{_fmt(s.get(key))} {label}"
+        for key, label in (
+            ("rows_dropped_unparsed_timestamp", "rows with unreadable timestamps dropped"),
+            ("duplicates_dropped", "duplicate rows dropped"),
+        )
+        if (_num(s.get(key)) or 0) > 0
+    ]
+    if dropped:
+        lines += ["", "Loading: " + "; ".join(dropped) + "."]
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------- figures

@@ -126,16 +126,18 @@ manual = session.change_detection.detect(
   counts, not just percentages.
 - `silhouette_avg` near 1: changes fit their clusters well; near 0 or below: no clear shapes.
 
-## Primary chart
+## Charts
 
 Show `confidence_series` with the answer: `aie_log.fleet_figure(result, "confidence_series")`
 for a fleet (one panel per equipment, so no unit is left out), `aie_log.figure(result,
 "confidence_series", equipment_id=...)` for one unit. For `generate_alerts` show
 `alerts_timeline`; for `cluster_change_types`, `cluster_shapes`.
 
+Add when they help: `changes` (where each change starts and its size), `alert_contributions` (which signal raised each alert), `confusion` (alerts against events), and for a data-science profile `tuning_history`. For `cluster_change_types`, `silhouette_by_k` shows how clearly the types separate.
+
 ## What to tell the user
 
-Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+Use the answer format in `../../SKILL.md`, in the language of the user's profile.
 
 - Headline: when and on which equipment the changes happened, and in which direction.
 - Bullets: how they relate to events (recall, precision, lead time, with counts); which feature

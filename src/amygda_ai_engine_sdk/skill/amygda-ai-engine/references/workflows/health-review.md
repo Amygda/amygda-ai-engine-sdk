@@ -27,6 +27,7 @@ suggestion, recorded with `aie_log.record`, and its warnings read.
 
 ```python
 quality = session.data_understanding.quality_summary(dataset)
+print(aie_log.quality_card(quality))  # shown to the user as it is
 columns = quality.table("column_summary")
 # Filtering an ai-engine table is selection, not computation: state the rule and its source.
 usable = columns.loc[
@@ -94,7 +95,7 @@ page = aie_log.review_page(
 )
 ```
 
-Give the user the page's path with the report. In chat, show one chart per answer, as
+Give the user the page's path with the report. In chat, show the charts each answer needs, as
 everywhere else.
 
 ## Output

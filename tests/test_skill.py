@@ -27,7 +27,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -57,6 +57,7 @@ EXPECTED_FILES = {
     "references/method.md",
     "references/errors.md",
     "references/write-up-template.md",
+    "references/conversation.md",
     "references/workflows/data-quality.md",
     "references/workflows/change-detection.md",
     "references/workflows/operating-states.md",
@@ -731,6 +732,43 @@ def test_aie_log_writes_a_standalone_rerun_script(
     assert "discarded" not in script and "ses_1" not in script and "ds_1" not in script
 
 
+def test_aie_log_rerun_recreates_data_saved_after_the_run_was_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    aie_log.save_state(FakeSession(), fleet="ds_1")
+    aie_log.source("fleet", upload="pumps.csv")
+    common = {"provenance": {"seed": 42}, "summary": {}, "config": {}}
+    run = {**common, "run_id": "run_1", "module": "state_mapping", "operation": "optimise"}
+    aie_log.record(ChainResult({**run, "dataset_id": "ds_1"}), question="which states?")
+    # the usual order: record the run, then save its output and remember it under a label
+    labels = type(
+        "D",
+        (),
+        {"id": "ds_3", "source": {"type": "derived", "run_id": "run_1", "name": "state_labels"}},
+    )()
+    aie_log.save_state(FakeSession(), states=labels)
+    assert "TODO" not in (tmp_path / "rerun.py").read_text()
+    aie_log.record(
+        ChainResult(
+            {
+                **common,
+                "run_id": "run_2",
+                "module": "explainability",
+                "operation": "feature_impact",
+                "dataset_id": "ds_3",
+            }
+        ),
+        question="what drives them?",
+    )
+    script = (tmp_path / "rerun.py").read_text()
+    compile(script, "rerun.py", "exec")
+    assert "TODO" not in script and "save_derived=['state_labels']" in script
+    assert "data['states'] = session.dataset(result.saved_datasets['state_labels'])" in script
+    assert script.index("data['states'] =") < script.index("    data['states'],\n")
+
+
 def test_aie_log_progress_prints_changes_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
 ) -> None:
@@ -899,3 +937,102 @@ def test_aie_log_fleet_figure_and_review_page(
     page = aie_log.review_page("Review", [("Changes", fleet)])
     assert "<h2>Changes</h2>" in page.read_text()
     assert "src='run_1_confidence_series_fleet.html'" in page.read_text()
+
+
+def test_aie_log_profile_is_kept_across_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
+    aie_log = load_aie_log()
+    assert aie_log.profile() == {}
+    aie_log.set_profile(role="reliability engineer", statistics="plain", goal=None)
+    aie_log.save_state(FakeSession(), fleet="ds_1")
+    other = FakeSession()
+    other.id = "ses_2"
+    aie_log.save_state(other)
+    saved = aie_log.set_profile(goal="fleet condition")
+    assert saved == aie_log.profile()
+    assert saved == {
+        "role": "reliability engineer",
+        "statistics": "plain",
+        "goal": "fleet condition",
+    }
+
+
+def test_aie_log_quality_card_mirrors_the_health_report() -> None:
+    import pandas as pd
+
+    aie_log = load_aie_log()
+    tables = {
+        "fitness": pd.DataFrame(
+            {
+                "module": ["change_detection", "prognostics.rul"],
+                "title": ["Change Detection", "Prognostics (RUL)"],
+                "status": ["ready", "blocked"],
+                "reasons": ["", "No events linked."],
+            }
+        ),
+        "column_summary": pd.DataFrame(
+            {
+                "column": ["equipment", "temp", "vib", "flow", "speed"],
+                "role": ["equipment_id", "feature", "feature", "feature", "feature"],
+                "missing_pct": [0.0, 1.0, 42.0, 0.0, 0.5],
+                "outlier_pct": [None, 0.4, 2.0, 0.1, 6.0],
+                "is_constant": [False, False, False, True, False],
+            }
+        ),
+        "stuck_sensors": pd.DataFrame(
+            {"feature": ["temp", "temp"], "equipment_id": ["p1", "p2"], "issue": ["stuck"] * 2}
+        ),
+    }
+
+    class QualityResult:
+        table_names: ClassVar[list[str]] = list(tables)
+        config: ClassVar[dict[str, float]] = {
+            "missing_good_below_pct": 5.0,
+            "missing_acceptable_below_pct": 20.0,
+            "outlier_good_below_pct": 5.0,
+            "outlier_acceptable_below_pct": 10.0,
+        }
+        summary: ClassVar[dict[str, Any]] = {
+            "verdict": "poor",
+            "missing_rating": "acceptable",
+            "outlier_rating": "good",
+            "sensor_rating": "poor",
+            "sampling_rating": "good",
+            "rows": 12000,
+            "equipment_count": 4,
+            "feature_count": 4,
+            "time_start": "2026-01-01T00:00:00",
+            "time_end": "2026-03-31T23:00:00",
+            "missing_pct_features": 10.9,
+            "missing_pct_typical_equipment": 8.0,
+            "outlier_pct": 2.1,
+            "stuck_sensor_count": 3,
+            "not_reporting_count": 1,
+            "median_interval_seconds": 600.0,
+            "batched_equipment_count": 1,
+            "irregular_equipment_count": 0,
+            "duplicates_dropped": 12,
+        }
+
+        def table(self, name: str) -> pd.DataFrame:
+            return tables[name]
+
+    card = aie_log.quality_card(QualityResult())
+    assert card.startswith("**Data health: ✕ Poor**: the data needs attention: sensors rated poor.")
+    assert "12,000 rows · 4 equipment · 4 features · 2026-01-01 to 2026-03-31" in card
+    assert "| Missing data | ! Acceptable | 10.9 % of feature values missing (typical" in card
+    assert "| Sensors | ✕ Poor | 3 stuck or flat, 1 long silences |" in card
+    assert "a reading every 10 min; 1 of 4 record in bursts" in card
+    assert "| Change Detection | ✓ Ready | - |" in card
+    assert "| Prognostics (RUL) | ✕ Not yet | No events linked. |" in card
+    # worst first (never changes, stuck, past the acceptable limit), then the softer ones
+    assert (
+        "**Needs a look** (4 of 4 features): `flow` never changes; `temp` stuck on 2 "
+        "equipment; `vib` 42 % missing; `speed` 6 % outliers." in card
+    )
+    assert "12 duplicate rows dropped" in card
+    assert "Needs a look** (4 of 4 features): `flow` never changes; and 3 more." in (
+        aie_log.quality_card(QualityResult(), max_features=1)
+    )

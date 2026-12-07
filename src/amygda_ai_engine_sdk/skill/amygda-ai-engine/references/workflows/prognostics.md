@@ -130,15 +130,17 @@ RCT:
 - Never extrapolate further yourself or average RUL and RCT into one number; if they disagree,
   report both with their assumptions.
 
-## Primary chart
+## Charts
 
 Show `forecast` for `rul.forecast_single`, `rul_by_equipment` for `rul.forecast_fleet`,
 `history_forecast` for `rct.forecast_single` and `remaining_by_equipment` for
 `rct.forecast_fleet`.
 
+Add when they help: `history_forecast` for the most urgent unit beside a fleet chart, and `rct_timeline` (how the estimate moved as data arrived) to show how settled it is.
+
 ## What to tell the user
 
-Keep to the output budget in `../../SKILL.md`: one headline sentence, up to three bullets, one chart, one closing question.
+Use the answer format in `../../SKILL.md`, in the language of the user's profile.
 
 - Headline: the equipment closest to its limit and its remaining time with its range, against
   the threshold the user gave.

@@ -53,42 +53,57 @@ give the same numbers, and every number you report can be re-run by someone else
   pages are online for the user at https://amygda.github.io/amygda-ai-engine-sdk/; point them
   there when they want to read about an analysis themselves.
 
-## Intake: ask once, before the first run
+## Start: who the user is and what they want
 
-Before the first analysis, ask these at most four questions together, once, as multiple
-choice (skip any the user has already answered). Their answers decide what runs first.
+Before the first analysis, ask these four questions together, once, as multiple choice (skip
+any the user has already answered; "other" is always allowed). Save the answers with
+`aie_log.set_profile(role=..., statistics=..., goal=..., extras=...)`; later steps and new
+sessions read them back with `aie_log.profile()`.
 
-| Question | Options | What it decides |
-|---|---|---|
-| What decision is this for? | diagnose a unit · plan maintenance · find what changed · compare units | which workflow runs first (table below) |
-| What do you already have? | maintenance or failure dates · alarm limits · neither | whether events (`upload_events`, `link_events`) and limits (`threshold`) are loaded up front |
-| Which signals are operating, which are health? | the user picks from the dataset's column list | operating signals feed `state_mapping`; health signals feed `change_detection`, `trendability` and `prognostics` |
-| Any units or dates of concern? | free text, or "none" | `equipment_ids` and the time window of every run |
+1. **Your role?** maintenance or reliability engineer · operations or asset manager · data
+   scientist or analyst
+2. **How much statistics do you want to see?** plain language, no jargon · the main ideas ·
+   the methods and the numbers behind them
+3. **What do you want to achieve?** one of the goals below
+4. **Besides sensor readings, do you have?** failure or maintenance dates · alarm limits · both · neither
 
-| Decision | Runs first |
-|---|---|
-| diagnose a unit | change detection on that unit's health signals, then states if the change is unexplained |
-| plan maintenance | prognostics on the health signals against the alarm limits; trendability first if no limit is known |
-| find what changed | change detection, then `cluster_change_types` |
-| compare units | operating states across the fleet, then explainability |
+| # | Goal | Steps, in order | Needs | Read |
+|---|---|---|---|---|
+| 1 | Understand the fleet's current condition | health check → operating states → what drives each state | sensor data | `references/workflows/operating-states.md` |
+| 2 | Find when and how equipment changed | health check → changes per unit → types of change | sensor data; failure dates make it stronger | `references/workflows/change-detection.md` |
+| 3 | Alerts that catch failures early | health check → change detection tuned on past failures → alerts | failure dates | `references/workflows/change-detection.md` |
+| 4 | Choose which sensors to monitor | health check → redundant sensors → sensors that trend before failures | failure dates for the last step | `references/workflows/features.md` |
+| 5 | Estimate remaining life | health check → trending sensors → time to the limit per unit | a limit, or failure dates | `references/workflows/features.md`, `references/workflows/prognostics.md` |
+| 6 | Find past episodes like a recent one | health check → pattern search | a unit and a time window | `references/workflows/pattern-search.md` |
+| 7 | Full health review of the fleet | all of the above, chained | sensor data; dates and limits if available | `references/workflows/health-review.md` |
+| 8 | Just check the data | health check → gaps, outliers or a profile as needed | sensor data | `references/workflows/data-quality.md` |
 
-Data quality (`data_understanding.quality_summary`) still runs first, without asking. Report
-it in one line (the verdict and the one issue that matters most), unless the verdict is
-`poor` or it says the planned analysis cannot run; then stop and show it.
+Follow the goal's steps in order, one step per answer, unless the user asked for the chain. A goal whose need is missing gets one line saying
+what it needs and the nearest goal that works without it. A direct question ("when did pump 3
+change?") maps to the goal that answers it; start there after the health check.
 
-## Route the user's question
+### Ask at the step, not up front
 
-| The user wants to know | Read | Core operations |
-|---|---|---|
-| Is my data good enough? | `references/workflows/data-quality.md` | `data_understanding.quality_summary`, `missing_data`, `outliers`, `profile` |
-| When did this asset change, what changed, do changes precede failures? | `references/workflows/change-detection.md` | `change_detection.tune`, `detect`, `generate_alerts`, `cluster_change_types` |
-| What operating states exist and what drives them? | `references/workflows/operating-states.md` | `state_mapping.optimise`, `embed_and_cluster`, `recluster`; `explainability.*` |
-| Which features matter, are redundant, or trend with degradation? | `references/workflows/features.md` | `feature_intelligence.*`, `trendability.*`, `explainability.feature_impact` |
-| Has this pattern happened before? | `references/workflows/pattern-search.md` | `pattern_search.search`, `search_joint` |
-| How long until it crosses the limit (RUL) / when will it fail (RCT)? | `references/workflows/prognostics.md` | `prognostics.rul.*`, `prognostics.rct.*` |
-| How healthy is this fleet overall? | `references/workflows/health-review.md` | all of the above, chained |
+Questions about signals, units, limits and time windows wait until the step that needs them,
+as multiple choice built from the data, recommended option first. Which questions belong to
+which step, and how to word answers for each profile: `references/conversation.md`. Never
+guess a limit; ask for the real engineering value.
 
-If the question is vague ("look at this data"), the intake answers decide where to start.
+### Health check on new data
+
+Every new dataset gets `data_understanding.quality_summary` first, without asking. Show its
+status breakdown, exactly as `aie_log.quality_card(result)` returns it (the verdict, the four
+ratings with their numbers, what the data is ready for, and the features that need a look),
+then one sentence on what it means for the user's goal. If the verdict is `poor`, or the goal's
+next step is "Not yet" in the card, stop there and ask how to proceed.
+
+### Speak to the user's profile
+
+Plain language by default for engineers and managers: everyday words, rounded numbers with
+units and dates, no method unless asked. "Main ideas": the module's terms, each explained in a
+few words. "Methods and numbers": technical terms, exact values, one line of method, diagnostic
+charts. A manager gets the decision first; an engineer the units and signals; a data scientist
+the evidence. Details and an example answer: `references/conversation.md`.
 
 ## The loop for every step
 
@@ -105,23 +120,28 @@ If the question is vague ("look at this data"), the intake answers decide where 
    tables that answer the question. Start independent runs together (see
    `references/method.md` §4).
 7. `aie_log.record(result, question=..., reasons=..., suggestion=suggestion)`.
-8. Save the workflow's primary chart (`aie_log.figure`, or `aie_log.fleet_figure` for a
-   fleet) and answer within the output budget below.
+8. Save the charts that show the answer (`aie_log.figure`, or `aie_log.fleet_figure` for a
+   fleet) and answer in the format below.
 
-### Output budget for every chat answer
+### Answer format: short enough to take in at a glance
 
-- One headline sentence that answers the question, with its key number.
-- Up to three bullets of supporting numbers or caveats.
-- One chart: the workflow's primary chart, as a file path or shown inline.
-- One closing question that carries your single recommended next step ("Shall I check whether
-  these changes came before the failures?"), not a menu of options.
+- **Lead** with one sentence of at most 25 words that answers the question, with its key
+  number. No preamble ("Great", "I ran..."), no restating the question.
+- **At most three bullets**, each under 15 words. When comparing units, a table of at most six
+  rows beats bullets; the full list goes in the write-up.
+- **Charts**: as many as the answer needs, primary chart first (each workflow page names it).
+  One line each: a caption that says what to look for, and the path. Three or more charts: also
+  collect them with `aie_log.review_page` and give that path.
+- **Progress** through the goal on one line, for example
+  `Fleet condition: ✓ health check → **operating states** → what drives them`.
+- **Close** with one question that carries your recommended next step, normally the goal's
+  next step ("Shall I find what drives each state?"), not a menu.
 
-Run ids, config changes and their reasons go to the run log and the write-up, not chat.
-Repeat only the warnings that change the conclusion.
-
-Do one analytical step per turn unless the user asked for a whole review; ask before choices
-that change the meaning of the answer (which signal, which equipment, which limit, which
-time window). Ask for real engineering limits (thresholds) rather than guessing them.
+Leave out of chat: run ids, configs and their reasons, method narration beyond the profile's
+level, warnings that do not change the conclusion, and lists of everything you could do next.
+These go in the run log and the write-up. The limits hold for every profile: a technical profile
+changes the words, not the length (the method is one of the three bullets). No paragraphs
+between the parts; apart from tables, charts and the health card, stay under 100 words.
 
 ## Reporting and failures
 
