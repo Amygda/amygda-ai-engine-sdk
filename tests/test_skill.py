@@ -1471,3 +1471,43 @@ def test_aie_log_pipeline_fixes_found_values_and_runs_on_new_data(
     status, summary = main_with(False, True)
     assert status == 1 and summary["error"] == "RuntimeError: server down"
     assert namespace["main"](["--data", "nope=x.csv"]) == 1
+
+
+def test_aie_log_sample_choices_suit_the_goal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AIE_WORKDIR", str(tmp_path / "aie-work"))
+    aie_log = load_aie_log()
+
+    def sample(
+        name: str, modules: list[str], events: str | None = None, kind: str = "timeseries"
+    ) -> Any:
+        return SimpleNamespace(
+            name=name, title=name.title(), summary=f"{name} signals.", kind=kind,
+            suggested_modules=modules, events_sample=events, sector="rail",
+        )  # fmt: skip
+
+    client = SimpleNamespace(
+        samples=lambda: [
+            sample("conveyors", ["data_understanding"]),
+            sample("motors", ["change_detection", "data_understanding"], events="motor_log"),
+            sample("motor_log", [], kind="events"),
+            sample("bearings", ["prognostics.rul"]),
+            sample("filters", ["prognostics.rct"]),
+            sample("doors", ["trendability"], events="door_log"),
+        ]
+    )
+    text = aie_log.sample_choices(client, goal=3)  # alerts against failures
+    assert text.splitlines() == [
+        "1. Motors (recommended) [rail]: motors signals; its failure/maintenance log comes "
+        "linked.  (name: motors)"
+    ]
+    text = aie_log.sample_choices(client, goal=5)  # remaining life: the prognostics samples lead
+    assert [line.split(".")[1].split()[0] for line in text.splitlines()] == [
+        "Bearings", "Filters", "Doors"
+    ]  # fmt: skip
+    everything = aie_log.sample_choices(client)
+    assert len(everything.splitlines()) == 5 and "recommended" not in everything
+    assert "Motor_Log" not in everything
+    empty = SimpleNamespace(samples=lambda: [])
+    assert aie_log.sample_choices(empty, goal=1) == "This AI Engine offers no sample datasets."

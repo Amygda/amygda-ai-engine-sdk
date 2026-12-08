@@ -147,8 +147,13 @@ def _build_parser() -> argparse.ArgumentParser:
         )
         sub.set_defaults(handler=handler)
 
+    samples = commands.add_parser(
+        "samples", parents=[common], help="list the sample datasets to try the AI Engine with"
+    )
+    samples.set_defaults(handler=_cmd_samples)
+
     example = commands.add_parser(
-        "example-data", help="write example pump data to try the AI Engine with"
+        "example-data", help="deprecated: use `samples` and Session.load_sample"
     )
     example.add_argument(
         "--out", type=Path, default=Path("example-data"), metavar="DIR",
@@ -332,9 +337,34 @@ def _is_ours(directory: Path) -> bool:
     return (directory / SKILL_MARKER).is_file()
 
 
+def _cmd_samples(args: argparse.Namespace) -> int:
+    with _client(args) as client:
+        samples = client.samples()
+    if args.json:
+        _emit([sample.to_dict() for sample in samples])
+        return 0
+    if not samples:
+        print("this AI Engine offers no sample datasets")
+    for sample in samples:
+        if sample.kind == "events":
+            continue  # loaded together with the data they belong to
+        extras = [sample.sector or "", f"suits: {', '.join(sample.suggested_modules)}"]
+        if sample.events_sample:
+            extras.append(f"with events ({sample.events_sample})")
+        print(f"{sample.name}  {sample.title or ''}: {sample.summary or ''}")
+        print(f"    {'; '.join(item for item in extras if item)}")
+    print("load one in Python with session.load_sample(name); its events come linked")
+    return 0
+
+
 def _cmd_example_data(args: argparse.Namespace) -> int:
     from amygda_ai_engine_sdk.example_data import DESCRIPTION, write_csv
 
+    print(
+        "note: example-data is deprecated; `amygda-ai-engine samples` lists the sample datasets "
+        "and session.load_sample(name) loads one",
+        file=sys.stderr,
+    )
     readings, failures = write_csv(args.out)
     print(f"wrote {readings} and {failures}")
     print(DESCRIPTION)

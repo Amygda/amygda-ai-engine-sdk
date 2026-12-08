@@ -428,11 +428,13 @@ def test_example_data_writes_the_same_pump_fleet_every_time(
 ) -> None:
     from amygda_ai_engine_sdk.example_data import pump_fleet
 
-    readings, failures = pump_fleet()
+    with pytest.warns(DeprecationWarning, match="load_sample"):
+        readings, failures = pump_fleet()
     assert readings.shape == (4 * 60 * 24, 8)
     assert list(failures["equipment"]) == ["pump_1", "pump_2", "pump_3", "pump_4"]
     assert readings["pressure"].isna().sum() == 300
-    again, _ = pump_fleet()
+    with pytest.warns(DeprecationWarning):
+        again, _ = pump_fleet()
     assert readings.equals(again)
 
     assert cli.main(["example-data", "--out", str(tmp_path / "data")]) == 0
@@ -440,3 +442,27 @@ def test_example_data_writes_the_same_pump_fleet_every_time(
     assert "pumps.csv" in out and "made-up fleet of 4 pumps" in out
     assert (tmp_path / "data" / "pumps.csv").stat().st_size > 0
     assert (tmp_path / "data" / "pump_failures.csv").read_text().count("bearing_failure") == 4
+
+
+SAMPLES = {
+    "data": [
+        {"name": "motors", "title": "Traction motors", "summary": "Daily motor signals.",
+         "kind": "timeseries", "suggested_modules": ["change_detection"],
+         "events_sample": "motor_changes", "sector": "rail", "source": "synthetic"},
+        {"name": "motor_changes", "title": "Motor changes", "kind": "events",
+         "suggested_modules": [], "sector": "rail"},
+        {"name": "filters", "title": "Hydraulic filters", "summary": "Filter pressure.",
+         "kind": "timeseries", "suggested_modules": ["prognostics.rct"], "sector": "airline"},
+    ]
+}  # fmt: skip
+
+
+def test_samples_lists_the_data_samples(run, api):
+    api.add("GET", "/v1/samples", SAMPLES)
+    code, out, _ = run("samples")
+    assert code == 0
+    assert "motors  Traction motors: Daily motor signals." in out
+    assert "with events (motor_changes)" in out and "suits: prognostics.rct" in out
+    assert "motor_changes  " not in out  # events come linked with their data
+    code, out, _ = run("samples", "--json")
+    assert [item["name"] for item in json.loads(out)] == ["motors", "motor_changes", "filters"]

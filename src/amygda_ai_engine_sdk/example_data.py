@@ -1,4 +1,7 @@
-"""Example data to try the AI Engine with before you have your own.
+"""Example data to try the AI Engine with before you have your own (deprecated).
+
+Deprecated: the AI Engine's sample datasets are the ones to use. ``client.samples()`` lists
+them and ``session.load_sample(name)`` loads one, with its events linked.
 
 A made-up fleet of four pumps, read every hour for 60 days. Each pump runs in three operating
 modes through the day (night, day and an afternoon peak), its bearing wears steadily, it runs
@@ -15,6 +18,7 @@ From the shell, ``amygda-ai-engine example-data`` writes both tables as CSV file
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -41,7 +45,14 @@ def pump_fleet(
 
     Returns ``(readings, failures)``: ``readings`` has ``timestamp``, ``equipment`` and one
     column per sensor; ``failures`` has ``equipment``, ``event_time`` and ``event_type``.
+
+    Deprecated: use ``client.samples()`` and ``session.load_sample(name)``.
     """
+    warnings.warn(
+        "pump_fleet is deprecated: use client.samples() and session.load_sample(name)",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     rng = np.random.default_rng(seed)
     time = pd.date_range("2025-01-01", periods=days * 24, freq="h")
     hour = time.hour.to_numpy()
@@ -88,7 +99,9 @@ def write_csv(folder: str | Path = "example-data") -> tuple[Path, Path]:
     """Write the example as ``pumps.csv`` and ``pump_failures.csv`` in ``folder``."""
     target = Path(folder)
     target.mkdir(parents=True, exist_ok=True)
-    readings, failures = pump_fleet()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        readings, failures = pump_fleet()
     readings_path, failures_path = target / "pumps.csv", target / "pump_failures.csv"
     readings.to_csv(readings_path, index=False)
     failures.to_csv(failures_path, index=False)

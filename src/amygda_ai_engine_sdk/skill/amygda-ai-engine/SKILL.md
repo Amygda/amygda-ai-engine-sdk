@@ -58,14 +58,15 @@ user hints at another place. Act on it first; never delete or switch without it 
 
 Ask these four together, once, as multiple choice; skip any already answered in chat or saved
 in `aie_log.profile()` from earlier work (say you keep those). Save them with
-`aie_log.set_profile(role=..., statistics=..., goal=..., extras=...)`; later steps read them back.
+`aie_log.set_profile(role=..., statistics=..., goal=..., data=...)`; later steps read them back.
 
 1. **Your role?** engineer (maintenance, reliability or operations) · operations or asset
    manager · data scientist or analyst
 2. **How much statistics do you want to see?** plain language, no jargon · the main ideas ·
    the methods and the numbers behind them
 3. **What do you want to achieve?** one of the goals below
-4. **Besides sensor readings, do you have?** failure or maintenance dates · alarm limits · both · neither
+4. **Which data?** your own sensor files (with failure dates or alarm limits if you have them) ·
+   sample data, to try it out first
 
 | # | Goal | Steps, in order | Needs | Read |
 |---|---|---|---|---|
@@ -78,16 +79,15 @@ in `aie_log.profile()` from earlier work (say you keep those). Save them with
 | 7 | Full health review of the fleet | all of the above, chained | sensor data; dates and limits if available | `references/workflows/health-review.md` |
 | 8 | Just check the data | health check → gaps, outliers or a profile as needed | sensor data | `references/workflows/data-quality.md` |
 
-Follow the goal's steps in order, one step per answer, unless asked for the chain. A missing
-need gets one line: what it needs, the nearest goal without it. No data yet: say what file to
-bring, offer the example data (`references/sessions-and-data.md` §No data yet). A direct
-question ("when did pump 3 change?") maps to the goal that answers it.
+Sample data: offer the samples that suit the goal, `aie_log.sample_choices(client, goal=<#>)`,
+and load the pick (`references/sessions-and-data.md` §Sample data). Follow the goal's steps in
+order, one per answer, unless asked for the chain. A missing need gets one line: what it needs,
+the nearest goal without it. A direct question maps to the goal that answers it.
 
 ### Ask at the step, not up front
 
-Signals, units, limits and time windows are asked at the step that needs them, as multiple
-choice built from the data, recommended first (`references/conversation.md`). Never guess a
-limit; ask for the real engineering value.
+Ask signals, units, limits and time windows at the step that needs them, as multiple choice
+from the data, recommended first (`references/conversation.md`); never guess a limit.
 
 ### Health check on new data
 

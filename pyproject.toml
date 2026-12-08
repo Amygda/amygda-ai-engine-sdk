@@ -1,6 +1,6 @@
 [project]
 name = "amygda-ai-engine-sdk"
-version = "0.8.0"
+version = "0.9.0"
 description = "Analyse industrial equipment sensor data with the Amygda AI Engine, from Python or your AI coding agent"
 readme = "README.md"
 requires-python = ">=3.10"

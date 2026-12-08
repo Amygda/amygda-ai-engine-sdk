@@ -47,29 +47,38 @@ one.
 - In a notebook or one-off script `with client.session(name="...") as session:` deletes the
   session when the block ends.
 
-## No data yet
+## Sample data
 
-When the user's goal needs data they do not have to hand, do not guess signals or units. Say
-what to bring, in the user's words, for example:
+The AI Engine ships sample datasets, the same as the web app's, generated for each scenario
+(rail, airline, airport), so a user without data at hand can try every goal. When the user
+picks sample data, ask the goal first if it is not known, then offer the samples that suit it,
+as multiple choice, recommended first:
 
-> To check your fleet's condition I need an export of the sensor readings: a CSV or Excel file
-> with a date-time column, one column per sensor, and a column naming each unit. A few months
-> of readings is enough; your maintenance system or data team can usually export it. Failure
-> or maintenance dates make later steps stronger; bring them too if you have them.
-
-Then offer to try the steps on example data meanwhile, so the user sees what they will get. On
-yes, write it into the work folder and go on as with the user's own files, saying in each
-answer and in the report that the data is the example:
-
-```bash
-amygda-ai-engine example-data --out aie-work/example-data
+```python
+print(aie_log.sample_choices(client, goal=3))  # goal number from SKILL.md's table
 ```
 
-It writes `pumps.csv` (4 made-up pumps, hourly for 60 days: flow, motor_current, pressure,
-vibration, temperature, bearing_wear) and `pump_failures.csv` (one bearing failure per pump),
-and prints what is in them. Every goal works on it; for remaining life, `bearing_wear` 5.0 is
-the example limit. In Python: `from amygda_ai_engine_sdk.example_data import pump_fleet`.
-When the user's own data arrives, start a fresh analysis for it (`aie_log.set_aside()`).
+or `python <this skill's folder>/scripts/aie_log.py samples 3`. Without a goal it lists every
+sample; show that list whenever the user asks what samples there are, and let them switch at any
+time (`aie_log.set_aside()`, then start on the new sample). Load the pick into the session:
+
+```python
+dataset = session.load_sample("emu_traction_motors")  # mapped; its events come linked
+aie_log.set_profile(data="sample: emu_traction_motors")
+```
+
+Then go on as with the user's own data, starting with the health check. Say in each answer's
+lead, and in the report's subtitle, that the data is a made-up sample (name its scenario), so no
+one mistakes the findings for their fleet. Take limits and windows the sample's description
+gives (`client.samples()`), and still ask at the step as usual. With no samples on the AI Engine
+(`sample_choices` says so) or when the user wants their own data, say what to bring:
+
+> I need an export of the sensor readings: a CSV or Excel file with a date-time column, one
+> column per sensor, and a column naming each unit. A few months of readings is enough; your
+> maintenance system or data team can usually export it. Failure or maintenance dates make
+> later steps stronger; bring them too if you have them.
+
+Do not guess signals or units before the data is there.
 
 ## Loading data
 

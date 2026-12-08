@@ -555,7 +555,7 @@ def set_aside() -> Path | None:
 
     Call it before anything else writes to the folder for the new analysis. Nothing is
     deleted: the old run log, report and scripts stay in the moved folder. The user's role and
-    statistics answers carry over to the new folder (the goal does not). Returns the moved
+    statistics answers carry over to the new folder (the goal and the data choice do not). Returns the moved
     folder's full path, or None when there was nothing to move.
     """
     folder = Path(os.environ.get(WORKDIR_ENV) or DEFAULT_WORKDIR)
@@ -565,10 +565,80 @@ def set_aside() -> Path | None:
     target = folder.with_name(f"{folder.name}-{stamp}")
     kept = dict(load_state().get("profile") or {})
     kept.pop("goal", None)
+    kept.pop("data", None)  # a new analysis asks again which data
     folder.rename(target)
     if kept:
         set_profile(**kept)
     return target.resolve()
+
+
+# --------------------------------------------------------------------- sample data
+
+GOAL_MODULES: dict[int, tuple[str, ...]] = {
+    1: ("data_understanding", "state_mapping", "explainability"),
+    2: ("data_understanding", "change_detection"),
+    3: ("data_understanding", "change_detection"),
+    4: ("data_understanding", "feature_intelligence", "trendability"),
+    5: ("data_understanding", "trendability", "prognostics"),
+    6: ("data_understanding", "pattern_search"),
+    7: (
+        "data_understanding",
+        "state_mapping",
+        "explainability",
+        "change_detection",
+        "feature_intelligence",
+        "trendability",
+        "prognostics",
+    ),
+    8: ("data_understanding",),
+}
+"""The modules each start-question goal (1-8, as numbered in SKILL.md) runs."""
+
+GOALS_WITH_EVENTS = (2, 3)
+"""Goals whose steps are scored against failure or maintenance events."""
+
+
+def sample_choices(client: Any, goal: int | None = None) -> str:
+    """The AI Engine's sample datasets as a numbered list to offer the user.
+
+    With ``goal`` (1-8, as in SKILL.md's goal table) only the samples that suit its steps are
+    listed, best fit first, and the first is marked as recommended; without it, every sample.
+    Event logs are not listed on their own: they come linked with the data they belong to
+    (``session.load_sample(name)``).
+    """
+    samples = [item for item in client.samples() if item.kind != "events"]
+    if not samples:
+        return "This AI Engine offers no sample datasets."
+    wanted = GOAL_MODULES.get(goal or 0, ())
+
+    def fit(item: Any) -> int:
+        modules = {str(name).split(".")[0] for name in item.suggested_modules}
+        score = len(modules & set(wanted)) * 2
+        score += 1 if wanted and wanted[-1] in modules else 0  # suits the goal's last step
+        if goal in GOALS_WITH_EVENTS or goal == 7:
+            score += 1 if item.events_sample else 0
+        return score
+
+    if wanted:
+        # a sample suits a goal when it suits one of its analyses beyond the health check
+        core = set(wanted) if goal == 8 else set(wanted) - {"data_understanding"}
+        suited = [
+            item
+            for item in samples
+            if {str(name).split(".")[0] for name in item.suggested_modules} & core
+        ]
+        samples = sorted(suited, key=lambda item: -fit(item)) or samples
+    lines = []
+    for number, item in enumerate(samples, start=1):
+        recommended = " (recommended)" if wanted and number == 1 else ""
+        events = "; its failure/maintenance log comes linked" if item.events_sample else ""
+        sector = f" [{item.sector}]" if item.sector else ""
+        summary = (item.summary or "").rstrip(".")
+        lines.append(
+            f"{number}. {item.title or item.name}{recommended}{sector}: {summary}{events}."
+            f"  (name: {item.name})"
+        )
+    return "\n".join(lines)
 
 
 # --------------------------------------------------------------------- pipeline
@@ -1323,7 +1393,10 @@ def fleet_figure(
         fig.update_layout(title=str(unit), height=340, margin={"t": 40, "b": 30})
         script = "cdn" if index == 0 else False
         panels.append(f"<div>{fig.to_html(full_html=False, include_plotlyjs=script)}</div>")
-    path = _figure_path(result, filename, chart_id, "fleet")
+    # one file per choice of the other facets (a feature), so they do not overwrite each other
+    path = _figure_path(
+        result, filename, chart_id, "_".join([*(str(v) for v in facets.values()), "fleet"])
+    )
     path.write_text(
         "<!doctype html><meta charset='utf-8'><title>"
         + (chart_id or "chart")
@@ -1367,6 +1440,13 @@ def _main(argv: list[str]) -> int:
     if command == "state":
         print(json.dumps(load_state(), indent=2))
         return 0
+    if command == "samples":
+        from amygda_ai_engine_sdk import Client
+
+        with Client() as client:
+            goal = int(sys.argv[2]) if len(sys.argv) > 2 else None
+            print(sample_choices(client, goal))
+        return 0
     if command == "setup":
         try:
             from amygda_ai_engine_sdk import Client
@@ -1391,7 +1471,9 @@ def _main(argv: list[str]) -> int:
                 return 0
         print(f"no recorded run {argv[1]}", file=sys.stderr)
         return 1
-    print("usage: aie_log.py [setup | runs | state | show RUN_ID]", file=sys.stderr)
+    print(
+        "usage: aie_log.py [setup | samples [GOAL] | runs | state | show RUN_ID]", file=sys.stderr
+    )
     return 2
 
 

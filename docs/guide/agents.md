@@ -26,9 +26,9 @@ warnings before reporting numbers, and keeps a log of every run with code to rep
    - "Which sensors trend before a failure, and how long until pump 3 reaches a wear of 5.0?"
    - "Do a full health review of this fleet."
 
-No data to hand yet? Ask the agent to try it on example data, or write it yourself with
-`amygda-ai-engine example-data`: four made-up pumps read hourly for 60 days, with their
-failure dates.
+No data to hand yet? Ask the agent to use sample data: it suggests samples that suit what
+you want to do (trains, aircraft, airport equipment), and you can ask for the full list or
+switch at any time. `amygda-ai-engine samples` lists them too.
 
 The agent uses the `AIENGINE_API_KEY` set in your environment and never writes it down. Set it
 in the shell you start the agent from; do not paste the key into the chat.

@@ -132,12 +132,20 @@ manual = session.change_detection.detect(
 
 ## Charts
 
-Show `confidence_series` with the answer: `aie_log.fleet_figure(result, "confidence_series")`
-for a fleet (one panel per equipment, so no unit is left out), `aie_log.figure(result,
-"confidence_series", equipment_id=...)` for one unit. For `generate_alerts` show
-`alerts_timeline`; for `cluster_change_types`, `cluster_shapes`.
+Show `ewma_series` with the answer, for `tune` and `detect`: the sensor reading with its
+smoothed trend, each upward change marked in green and each downward one in red (a line where
+it starts, a band while it lasts), and the events as lines. Draw it per feature:
+`aie_log.fleet_figure(result, "ewma_series", feature="<feature>")` for a fleet (one panel per
+equipment, so no unit is left out), `aie_log.figure(result, "ewma_series",
+equipment_id=..., feature=...)` for one unit. In the report use
+`view(result, chart="ewma_series")`, or the overview, whose "Signal" part opens on it. For
+`generate_alerts` show `alerts_timeline`; for `cluster_change_types`, `cluster_shapes`.
 
-Add when they help: `changes` (where each change starts and its size), `alert_contributions` (which signal raised each alert), `confusion` (alerts against events), and for a data-science profile `tuning_history`. For `cluster_change_types`, `silhouette_by_k` shows how clearly the types separate.
+Add when they help: `confidence_series` (the score behind each change against the ±1 limits;
+for the main-ideas and methods profiles), `alert_contributions` (which signal raised each
+alert), `confusion` (alerts against events), and for a data-science profile `tuning_history`.
+For `cluster_change_types`, `silhouette_by_k` shows how clearly the types separate. The changes
+themselves are a table (`changes`), not a chart.
 
 ## What to tell the user
 
@@ -147,6 +155,10 @@ Use the answer format in `../../SKILL.md`, in the language of the user's profile
 - The alert score has no unit. For plain language call it a warning score and give its alert
   level and how many days in a row it must hold ("alerts when the score stays at 5 or above for
   3 days").
+- Say in one line that the settings were tuned automatically and for what ("tuned to catch
+  failures with few false alarms", "tuned to about 10 changes per train to review"), or which
+  settings the user fixed. Record the same in the reasons, so the report's "How it was
+  analysed" says it.
 - Bullets: how they relate to events (recall, precision, lead time, with counts); which feature
   drives alerts; a warning only if it changes the conclusion.
 - Closing question, one recommendation: pattern search on a striking change, state mapping to
