@@ -421,3 +421,22 @@ def test_quickstart_notebook_is_valid_and_unexecuted():
     except ImportError:
         return
     nbformat.validate(nbformat.from_dict(notebook))
+
+
+def test_example_data_writes_the_same_pump_fleet_every_time(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from amygda_ai_engine_sdk.example_data import pump_fleet
+
+    readings, failures = pump_fleet()
+    assert readings.shape == (4 * 60 * 24, 8)
+    assert list(failures["equipment"]) == ["pump_1", "pump_2", "pump_3", "pump_4"]
+    assert readings["pressure"].isna().sum() == 300
+    again, _ = pump_fleet()
+    assert readings.equals(again)
+
+    assert cli.main(["example-data", "--out", str(tmp_path / "data")]) == 0
+    out = capsys.readouterr().out
+    assert "pumps.csv" in out and "made-up fleet of 4 pumps" in out
+    assert (tmp_path / "data" / "pumps.csv").stat().st_size > 0
+    assert (tmp_path / "data" / "pump_failures.csv").read_text().count("bearing_failure") == 4

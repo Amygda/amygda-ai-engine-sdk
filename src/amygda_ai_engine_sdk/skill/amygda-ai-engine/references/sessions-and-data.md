@@ -47,6 +47,30 @@ one.
 - In a notebook or one-off script `with client.session(name="...") as session:` deletes the
   session when the block ends.
 
+## No data yet
+
+When the user's goal needs data they do not have to hand, do not guess signals or units. Say
+what to bring, in the user's words, for example:
+
+> To check your fleet's condition I need an export of the sensor readings: a CSV or Excel file
+> with a date-time column, one column per sensor, and a column naming each unit. A few months
+> of readings is enough; your maintenance system or data team can usually export it. Failure
+> or maintenance dates make later steps stronger; bring them too if you have them.
+
+Then offer to try the steps on example data meanwhile, so the user sees what they will get. On
+yes, write it into the work folder and go on as with the user's own files, saying in each
+answer and in the report that the data is the example:
+
+```bash
+amygda-ai-engine example-data --out aie-work/example-data
+```
+
+It writes `pumps.csv` (4 made-up pumps, hourly for 60 days: flow, motor_current, pressure,
+vibration, temperature, bearing_wear) and `pump_failures.csv` (one bearing failure per pump),
+and prints what is in them. Every goal works on it; for remaining life, `bearing_wear` 5.0 is
+the example limit. In Python: `from amygda_ai_engine_sdk.example_data import pump_fleet`.
+When the user's own data arrives, start a fresh analysis for it (`aie_log.set_aside()`).
+
 ## Loading data
 
 ### Files and DataFrames

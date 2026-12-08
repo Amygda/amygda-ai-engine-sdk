@@ -61,10 +61,12 @@ open, in the same round as the start questions, recommended option first:
   made against another place than the key now points to cannot be continued there: recommend
   starting fresh, or `rebuild` to repeat it on the new place.
 - **Sessions on the server** other than the work folder's: list them by name, size and last use,
-  and ask per session: keep · delete. A session marked "work kept in aie-work-…" belongs to
+  and ask per session: keep · delete. A key can be shared by a team, so a session the user
+  does not recognise may be a colleague's: say so, and recommend keeping it. A session marked "work kept in aie-work-…" belongs to
   work set aside earlier; say so, since deleting it leaves that work unable to continue
-  (its `rerun.py` can still rebuild it). Recommend deleting the ones the user no longer needs when
-  the key is near its session limit; otherwise keep, they expire on their own. Delete only those
+  (its `rerun.py` can still rebuild it). Recommend deleting only sessions the user knows are theirs
+  and no longer needs, and only when the key is near its session limit; otherwise keep, they
+  expire on their own. Delete only those
   the user names, with `client.delete_session(id)`, after saying their data goes with them.
   A session the user names to continue can be adopted: `aie_log.save_state(client.get_session(id,
   keep=True))` into an empty work folder.

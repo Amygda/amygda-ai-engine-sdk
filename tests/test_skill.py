@@ -1242,6 +1242,7 @@ def test_aie_log_setup_check_describes_and_changes_nothing(
     assert "Key: team · Acme; up to 10 sessions" in text
     assert "Ses_Old (ses_old): 2 datasets, 5 runs, 3.4 MB; last used 2026-12-07 09:30" in text
     assert "Work folder" in text and text.endswith(": empty")
+    assert not (tmp_path / "aie-work").exists()  # looking creates nothing
     assert "Docker" not in text  # the server answers: nothing to install
 
     aie_log.save_state(FakeSession())  # made against http://localhost:8000

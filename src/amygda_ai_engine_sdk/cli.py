@@ -147,6 +147,15 @@ def _build_parser() -> argparse.ArgumentParser:
         )
         sub.set_defaults(handler=handler)
 
+    example = commands.add_parser(
+        "example-data", help="write example pump data to try the AI Engine with"
+    )
+    example.add_argument(
+        "--out", type=Path, default=Path("example-data"), metavar="DIR",
+        help="folder to write pumps.csv and pump_failures.csv to (default: ./example-data)",
+    )  # fmt: skip
+    example.set_defaults(handler=_cmd_example_data)
+
     local = commands.add_parser("local", help="run ai-engine on this machine with Docker Compose")
     local_commands = local.add_subparsers(dest="local_command", metavar="ACTION", required=True)
     up = local_commands.add_parser("up", help="start the local stack")
@@ -321,6 +330,15 @@ def _skill_destination(args: argparse.Namespace) -> Path:
 
 def _is_ours(directory: Path) -> bool:
     return (directory / SKILL_MARKER).is_file()
+
+
+def _cmd_example_data(args: argparse.Namespace) -> int:
+    from amygda_ai_engine_sdk.example_data import DESCRIPTION, write_csv
+
+    readings, failures = write_csv(args.out)
+    print(f"wrote {readings} and {failures}")
+    print(DESCRIPTION)
+    return 0
 
 
 def _cmd_skill_install(args: argparse.Namespace) -> int:

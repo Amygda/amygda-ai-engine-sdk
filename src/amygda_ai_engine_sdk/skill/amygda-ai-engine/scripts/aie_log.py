@@ -445,6 +445,7 @@ def setup_check(client: Any = None) -> str:
     work folder holds from earlier (its session, goal, runs, report, pipeline). ``client`` is a
     ``Client``; without one only the local parts are described. Never shows the API key.
     """
+    folder = Path(os.environ.get(WORKDIR_ENV) or DEFAULT_WORKDIR).resolve()
     lines = ["Setup"]
     base_url = os.environ.get("AIENGINE_BASE_URL") or None
     lines.append(f"- AI Engine: {_where(base_url)}")
@@ -452,7 +453,7 @@ def setup_check(client: Any = None) -> str:
         "- API key: "
         + ("set" if os.environ.get("AIENGINE_API_KEY") else "not set (AIENGINE_API_KEY)")
     )
-    state = load_state()
+    state = load_state() if folder.is_dir() else {}
     saved = state.get("session_id")
     sessions: list[Any] | None = None
     if client is not None:
@@ -493,7 +494,6 @@ def setup_check(client: Any = None) -> str:
                     f"datasets, {counts.get('runs', 0)} runs, {size:.1f} MB; last used "
                     f"{_when(item.last_active_at)}, expires {_when(item.expires_at)}{mark}"
                 )
-    folder = workdir().resolve()
     if not saved and not (folder / RUNS_FILE).is_file():
         lines.append(f"- Work folder {folder}: empty")
         return "\n".join(lines)

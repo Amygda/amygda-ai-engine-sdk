@@ -78,9 +78,10 @@ in `aie_log.profile()` from earlier work (say you keep those). Save them with
 | 7 | Full health review of the fleet | all of the above, chained | sensor data; dates and limits if available | `references/workflows/health-review.md` |
 | 8 | Just check the data | health check → gaps, outliers or a profile as needed | sensor data | `references/workflows/data-quality.md` |
 
-Follow the goal's steps in order, one step per answer, unless the user asked for the chain.
-A goal whose need is missing gets one line saying what it needs and the nearest goal without it. A direct question ("when did pump 3
-change?") maps to the goal that answers it; start there after the health check.
+Follow the goal's steps in order, one step per answer, unless asked for the chain. A missing
+need gets one line: what it needs, the nearest goal without it. No data yet: say what file to
+bring, offer the example data (`references/sessions-and-data.md` §No data yet). A direct
+question ("when did pump 3 change?") maps to the goal that answers it.
 
 ### Ask at the step, not up front
 
@@ -108,8 +109,7 @@ the evidence. Details and an example answer: `references/conversation.md`.
 1. Re-attach to the session (`aie_log.attach(client)`), get the dataset by name. If `attach`
    raises `SessionEnded`, tell the user in one line and offer `aie_log.rebuild(client)`.
 2. `help(session.<module>.<operation>)` and `print(session.<module>.describe("<operation>"))`
-   if you have not read them in this conversation (the server's `describe` wins if they
-   differ).
+   if not read in this conversation (the server's `describe` wins if they differ).
 3. `suggestion = session.<module>.suggest_config("<operation>", dataset, **decided)`;
    read `suggestion.explain()`.
 4. Decide the config for the user's goal; write down each change and why.
@@ -145,5 +145,5 @@ between the parts; apart from tables, charts and the health card, stay under 100
 
 ## Reporting and failures
 
-- The report (`aie-work/report.html`): `references/report.md`; the pipeline: `references/pipeline.md`.
-- Errors, failed runs and what to do about them: `references/errors.md`.
+The report (`aie-work/report.html`): `references/report.md`; the pipeline:
+`references/pipeline.md`; errors and failed runs: `references/errors.md`.
