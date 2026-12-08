@@ -48,9 +48,9 @@ give the same numbers, and every number you report can be re-run by someone else
 
 ## First: what is already set up
 
-At the start of every conversation run `python <this skill's folder>/scripts/aie_log.py setup`
-(changes nothing); give its gist in two or three lines, with where it runs. With the start
-questions, recommended first, ask: earlier work and sessions: continue · start fresh · delete;
+At the start of every conversation run `<python> <this skill's folder>/scripts/aie_log.py setup`,
+with the Python the SDK is installed in (changes nothing); give its gist in two or three lines,
+with where it runs. With the start questions, recommended first, ask: earlier work and sessions: continue · start fresh · delete;
 where to run (Amygda cloud · own installation · this machine) only if nothing works yet or the
 user hints at another place. Act on it first; never delete or switch without it (`references/setup.md`).
 
@@ -60,8 +60,8 @@ Ask these four together, once, as multiple choice; skip any already answered in 
 in `aie_log.profile()` from earlier work (say you keep those). Save them with
 `aie_log.set_profile(role=..., statistics=..., goal=..., extras=...)`; later steps read them back.
 
-1. **Your role?** maintenance or reliability engineer · operations or asset manager · data
-   scientist or analyst
+1. **Your role?** engineer (maintenance, reliability or operations) · operations or asset
+   manager · data scientist or analyst
 2. **How much statistics do you want to see?** plain language, no jargon · the main ideas ·
    the methods and the numbers behind them
 3. **What do you want to achieve?** one of the goals below

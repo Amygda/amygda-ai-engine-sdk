@@ -32,7 +32,7 @@ except RunFailed as error:  # the run itself failed on the server
 | Error | Typical cause | What to do |
 |---|---|---|
 | `ConfigurationError` | `AIENGINE_API_KEY` not set, malformed base URL | ask the user to set the environment variable (see `setup.md`); do not ask for the key in chat |
-| `CompatibilityError` | API and SDK versions incompatible | follow the message: usually `pip install -U amygda-ai-engine-sdk` |
+| `CompatibilityError` | API and SDK versions incompatible | follow the message: usually `python -m pip install -U "amygda-ai-engine-sdk[plot] @ git+https://github.com/Amygda/amygda-ai-engine-sdk"` |
 | `AuthenticationError` (401/403) | wrong, expired or revoked key; feature not allowed for this key | ask the user to check the key; never retry with guessed keys |
 | `NotFoundError` (404) | session expired or deleted, wrong dataset/run id, unknown operation | `client.sessions()`; if the session is gone the data is gone: re-upload and say so |
 | `ConflictError` (409) | name already used in the session, result requested before the run succeeded, dataset not ready | pick another name, `run.wait()`, `dataset.wait()` |

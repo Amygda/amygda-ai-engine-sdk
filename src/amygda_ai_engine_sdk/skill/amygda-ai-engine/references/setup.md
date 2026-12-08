@@ -3,9 +3,13 @@
 ## Install
 
 ```bash
-pip install "amygda-ai-engine-sdk[plot]"   # SDK + plotly for charts; Python 3.10+
-amygda-ai-engine version                    # SDK version (and the API's when reachable)
+python -m pip install "amygda-ai-engine-sdk[plot] @ git+https://github.com/Amygda/amygda-ai-engine-sdk"
+amygda-ai-engine version   # SDK version (and the API's when reachable)
 ```
+
+Python 3.10 or newer; `[plot]` adds charts. Install into the project's virtual environment
+(create one with `python3 -m venv .venv` when there is none) and run `python` and
+`amygda-ai-engine` from that environment (`.venv/bin/...`) in every command of this skill.
 
 The skill ships inside the SDK. To (re)install it for an agent:
 
@@ -23,8 +27,11 @@ Run it at the start of every conversation, before the start questions; it reads 
 nothing:
 
 ```bash
-python <this skill's folder>/scripts/aie_log.py setup
+python <this skill's folder>/scripts/aie_log.py setup   # the Python the SDK is installed in
 ```
+
+"Connection: not tried (... No module named 'amygda_ai_engine_sdk')" means that Python is not
+the one the SDK is installed in: run it with the project's `.venv/bin/python`.
 
 It says where the key points (Amygda cloud, an own installation, or this machine), whether the
 server answers, the key's name and session limit, every session this key has on the server
@@ -39,10 +46,12 @@ open, in the same round as the start questions, recommended option first:
   another place (data that must stay on site, a server of their own); otherwise the gist says
   where it runs and the user can change it: Amygda cloud (nothing to install; data stays in a temporary session) · their own
   installation (a URL from their administrator) · this machine (needs Docker and their licence
-  file; data never leaves it). Recommend what already works; recommend this machine or their
+  file from Amygda; data never leaves it). Each option says what it needs; a user with
+  neither a key nor a licence asks Amygda for one. Recommend what already works; recommend this machine or their
   installation when the user says the data must not leave their site. The choice decides the
   setup below: cloud needs only `AIENGINE_API_KEY` with `AIENGINE_BASE_URL` unset; an own
-  installation needs both; this machine needs `amygda-ai-engine local up` first. The user sets
+  installation needs both; this machine needs Docker running (`docker info`) and
+  `amygda-ai-engine local up --licence <file>` first (below). The user sets
   the variables themselves; run the setup check again afterwards.
 - **Earlier work** in `aie-work/`: continue it (re-attach; `rebuild` when its session ended) ·
   start fresh, keeping it (`aie_log.set_aside()` moves it to `aie-work-<date>-<time>`, and
@@ -96,7 +105,7 @@ print(client.me())  # key name, org and limits (max sessions, runs, upload MB)
 or from the shell: `amygda-ai-engine health --wait 60` (exit code 0 when ready).
 
 `CompatibilityError` means the API and SDK versions cannot work together; the message says
-which one to upgrade (`pip install -U amygda-ai-engine-sdk` for the SDK).
+which one to upgrade (for the SDK: `python -m pip install -U "amygda-ai-engine-sdk[plot] @ git+https://github.com/Amygda/amygda-ai-engine-sdk"`).
 
 ## Hosted, on-prem or local
 
@@ -116,8 +125,10 @@ amygda-ai-engine local logs -f            # server logs
 amygda-ai-engine local down               # stop it (data stays in the data directory)
 ```
 
-`local up` prints the base URL and the two commands that create the first API key. Let the user
-run them and export the key themselves.
+Check Docker first (`docker info`); if it is missing or stopped, send the user to
+<https://docs.docker.com/get-docker/>. `local up` prints the base URL and the two commands that
+create the first API key. The user runs them in their own terminal (the key is shown once and
+must not pass through you) and exports the key themselves.
 
 Data never leaves the machine with a local or on-prem deployment; say so if the user worries
 about uploading sensor data. With the hosted service, data lives in a session that is deleted
