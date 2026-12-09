@@ -1181,13 +1181,19 @@ def test_aie_log_report_link_opens_the_section(
     monkeypatch.setenv("AIE_WORKDIR", str(tmp_path))
     aie_log = load_aie_log()
     aie_log.report_section("states", "Operating states", "Three states.")
-    url = (tmp_path / "report.html").resolve().as_uri()
-    assert aie_log.report_link("states") == f"[Operating states]({url}#states)"
+    links = tmp_path / "report-links"
+    url = links.resolve().as_uri()
+    # the link opens a page that moves on to report.html#section inside the browser, since a
+    # file:// link loses its #section when the system hands it to the browser
+    assert aie_log.report_link("states") == f"[Operating states]({url}/states.html)"
+    page = (links / "states.html").read_text(encoding="utf-8")
+    assert 'location.replace("../report.html#states")' in page
+    assert "url=../report.html#states" in page
     with pytest.raises(KeyError, match="no section 'summary'"):
         aie_log.report_link()  # no summary written yet
     aie_log.report_header("Doors", summary="**Eight states.**")
-    assert aie_log.report_link() == f"[Summary]({url}#summary)"
-    assert aie_log.report_link("method", text="how") == f"[how]({url}#method)"
+    assert aie_log.report_link() == f"[Summary]({url}/summary.html)"
+    assert aie_log.report_link("method", text="how") == f"[how]({url}/method.html)"
     with pytest.raises(KeyError, match="no section 'drift'"):
         aie_log.report_link("drift")
 

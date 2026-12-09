@@ -40,8 +40,10 @@ import shutil
 import sys
 import time
 from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 WORKDIR_ENV = "AIE_WORKDIR"
 DEFAULT_WORKDIR = "aie-work"
@@ -999,6 +1001,7 @@ def quality_card(result: Any, max_features: int = 5, modules: list[str] | None =
 
 REPORT_FILE = "report.json"
 REPORT_HTML = "report.html"
+REPORT_LINKS = "report-links"
 VIEWER_ENV = "AIE_REPORT_VIEWER"
 TABLE_PAGE = 5000
 
@@ -1117,6 +1120,8 @@ def report_remove(section_id: str) -> dict[str, Any]:
 def report_link(section_id: str = "summary", text: str | None = None) -> str:
     """A Markdown link that opens ``report.html`` at one section, for the chat answer.
 
+    The link points at a small page in ``report-links/`` that opens the report at the section.
+
     ``section_id`` is a section's id, ``summary`` (once ``report_header`` set one) or
     ``method`` ("How it was analysed").
     ``text`` defaults to the section's title. Write the report before linking to it.
@@ -1128,8 +1133,19 @@ def report_link(section_id: str = "summary", text: str | None = None) -> str:
     titles.update({item["id"]: item["title"] for item in doc["sections"]})
     if section_id not in titles:
         raise KeyError(f"the report has no section {section_id!r}; sections: {list(titles)}")
-    url = (workdir() / REPORT_HTML).resolve().as_uri() + "#" + section_id
-    return f"[{text or titles[section_id]}]({url})"
+    # A file:// link loses its #section when the system hands it to the browser (macOS does),
+    # so the link opens a small page that, inside the browser, moves on to report.html#section.
+    target = f"../{REPORT_HTML}#{quote(section_id)}"
+    stub = workdir() / REPORT_LINKS / f"{re.sub(r'[^A-Za-z0-9_-]', '-', section_id)}.html"
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text(
+        "<!doctype html><meta charset='utf-8'><title>Opening the report</title>"
+        f"<meta http-equiv='refresh' content='0;url={escape(target)}'>"
+        f"<script>location.replace({json.dumps(target)})</script>"
+        f"<a href='{escape(target)}'>Open the report</a>",
+        encoding="utf-8",
+    )
+    return f"[{text or titles[section_id]}]({stub.resolve().as_uri()})"
 
 
 def _viewer() -> tuple[str, str]:

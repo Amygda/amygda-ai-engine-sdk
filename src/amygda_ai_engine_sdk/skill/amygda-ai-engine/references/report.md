@@ -18,7 +18,7 @@ line the first time it is written and whenever a section is added or its conclus
 as a link that opens the report at that section, so the reader does not scroll for it:
 
 ```python
-print(aie_log.report_link("attention"))  # [Which doors need attention](file:///…/report.html#attention)
+print(aie_log.report_link("attention"))  # [Which doors need attention](file:///…/report-links/attention.html)
 ```
 
 Paste the printed link as it is. `report_link()` alone opens the summary (once
