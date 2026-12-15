@@ -640,47 +640,33 @@ class DataUnderstanding(ModuleNamespace):
         )
 
 
-class ChangeDetection(ModuleNamespace):
-    """Change Detection (`change_detection`).
+class FeatureIntelligence(ModuleNamespace):
+    """Feature Intelligence (`feature_intelligence`).
 
-    Finds when a signal starts behaving differently, per equipment, and checks whether those
-    changes line up with known events.
+    Finds sensors that carry the same information and helps you keep one of each group.
 
-    Answers: *when did this asset start behaving differently, and do those changes line up with
-    known events?* A smoothed control chart (EWMA) gives every row a confidence score; a change is
-    a run of rows whose confidence is at or beyond +1 or -1.
-
-    Typical flow: `tune` (or `detect` with your own settings) → save the `change_scores` dataset →
-    `generate_alerts` to combine features into alerts and score them against events →
-    `cluster_change_types` to group the changes by shape.
+    Answers: *which sensors carry the same information, and which one of each group should I keep?*
+    Start with `group_features`, inspect a group with `pairwise_relationships`, then build the
+    reduced dataset with `select_features`. Works on any dataset with at least 2 numeric features;
+    events are not used. Trendability is a separate module (`trendability`).
 
     Operations:
 
-    - `tune`: Tune detection.
-    - `detect`: Detect changes.
-    - `generate_alerts`: Generate alerts.
-    - `cluster_change_types`: Cluster change types.
+    - `group_features`: Group related features.
+    - `pairwise_relationships`: Pairwise relationships.
+    - `select_features`: Build reduced dataset.
     """
 
-    def tune(
+    def group_features(
         self,
         dataset: DatasetRef | DerivedInput,
         config: dict[str, Any] | Suggestion | None = None,
         *,
         features: list[str] | Unset | None = UNSET,
-        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
-        objective: Literal["auto", "change_count", "recall", "precision", "f1"] | Unset = UNSET,
-        min_positive_changes: int | Unset = UNSET,
-        max_positive_changes: int | Unset = UNSET,
-        min_negative_changes: int | Unset = UNSET,
-        max_negative_changes: int | Unset = UNSET,
-        min_changes: int | Unset = UNSET,
-        min_days_to_event: float | Unset = UNSET,
-        max_lead_days: float | Unset | None = UNSET,
-        reset_after_gap_days: float | Unset | None = UNSET,
-        reset_after_events: bool | Unset = UNSET,
-        n_trials: int | Unset = UNSET,
-        pre_n: int | Unset = UNSET,
+        similarity_threshold: float | Unset = UNSET,
+        method: Literal["pearson", "spearman", "kendall"] | Unset = UNSET,
+        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
+        min_periods: int | Unset = UNSET,
         events: Dataset | str | Unset | None = UNSET,
         inputs: dict[str, DatasetRef] | None = None,
         seed: int = 42,
@@ -690,345 +676,105 @@ class ChangeDetection(ModuleNamespace):
         timeout: float | None = None,
         progress: ProgressArg = None,
     ) -> Result | Run:
-        """Tune detection.
+        """Group related features.
 
-        Searches the EWMA settings of each chosen feature, against the linked events or towards a
-        wanted number of changes, and applies the best ones.
+        Finds groups of features that carry the same information and recommends one feature to keep
+        from each group.
 
-        **When to use.** Start here: it finds how sensitive the detector should be for each
-        feature. With events linked it maximises F1 (or recall or precision) of the changes against
-        the events; without events it looks for the most changes inside the range you allow. One
-        feature is a univariate analysis, two to five a multivariate one.
+        Use it to see which sensors move together. Two features are *related* when the absolute
+        value of their correlation is above the similarity level; related features are then merged
+        into groups along the similarity map (dendrogram). The level only decides which features
+        take part: the height at which the map is cut into groups is found automatically, and
+        features can be chained into one group through a common neighbour.
 
-        **Reading the output.** `changes` lists every run of rows whose confidence is at or beyond
-        +1 (a positive change) or -1 (a negative change), per feature and equipment; `parameters`
-        gives the settings and how many changes they produce. The settings apply to all equipment.
-        Next: `generate_alerts` on the `change_scores` dataset to turn the scores into alerts, or
-        `cluster_change_types` to group the changes by shape.
+        Read the table: features with the same group number can stand in for each other, and the
+        similarity score says how well a feature represents its group (mean |correlation| with the
+        other members). Ungrouped features have no substitute, so they are always recommended. A
+        warning tells you when the level is above the strongest correlation in the data and nothing
+        can be grouped, and when a group is only held together by a chain of members.
 
-        **With events.** A change detects an event when it starts at most `max_lead_days` before it
-        and ends no more than `min_days_to_event` days before it; `changes` gives each change's
-        status and lead time, `events_evaluated` each event's outcome (events that cannot be
-        detected, such as those in the first rows that set the baseline, are marked excluded and
-        left out of recall), and `performance_by_equipment` the results and false alarms per month
-        of each equipment. `trials` and the tuning-history chart show every combination tried.
-        Scores are percentages (0-100) for the event metrics and counts for the change-count
-        metric. The tuned scores are measured on the same events the settings were chosen on, so
-        they flatter; `holdout_recall_pct`, `holdout_precision_pct` and `holdout_f1_pct` re-choose
-        the settings with each event hidden in turn and are the fairer estimate (`holdout_folds`
-        shows each case).
+        By default the correlation is measured within each equipment, so a difference in level
+        between equipment does not count as a relationship; pairs with too few shared rows are
+        listed in `sparse_pairs` and not grouped.
 
-        Typical run time: minutes.
+        The pair plots (`group_pairs`, one group at a time) show how the members of a group move
+        together.
 
-        Data needed:
-
-        - At least 30 rows.
-        - Events are optional: the linked events dataset is used when there is one.
-        - Events change the default objective from change count to F1.
-
-        What the result holds:
-
-        `result.summary` holds:
-
-        - `features_tuned` (int)
-        - `features` (list)
-        - `objective` (string): The metric maximised (resolved).
-        - `direction` (string)
-        - `events_used` (bool): Whether the objective scored against events.
-        - `n_trials` (int): Trials per feature.
-        - `total_changes` (int): Changes over all features and equipment.
-        - `positive_changes` (int)
-        - `negative_changes` (int)
-        - `best_score` (float): Mean of the per-feature best objective values.
-        - `equipment_count` (int)
-        - `tp` (int): Events detected (null without events).
-        - `fn` (int): Events missed (null without events).
-        - `fp` (int): Detections without an event after them (null without events).
-        - `recall_pct` (float): 0-100; null without events.
-        - `precision_pct` (float): 0-100; null without events.
-        - `f1_pct` (float): 0-100; null without events.
-        - `lead_time_min_days` (float): Null without detected events.
-        - `lead_time_p10_days` (float)
-        - `lead_time_median_days` (float)
-        - `lead_time_p90_days` (float)
-        - `lead_time_max_days` (float)
-        - `events_detectable` (int): Events that could be detected (the recall denominator).
-        - `events_excluded` (int): Events left out because they could not be detected (before the
-          data or its warm-up, after it ends, or on equipment without data).
-        - `max_lead_days` (float): Longest warning time counted, in days.
-        - `holdout_recall_pct` (float): Share of events found by settings tuned without them (leave
-          one event out); null with fewer than two events.
-        - `holdout_precision_pct` (float): Precision of the held-out settings.
-        - `holdout_f1_pct` (float): F1 of the held-out settings.
-        - `holdout_parameter_changes` (int): Folds whose chosen settings differ from the ones tuned
-          on every event; many means the choice is unstable.
-        - `holdout_folds` (int): Number of held-out events checked.
-
-        Tables, read with `result.table(name)`:
-
-        - `parameters`: One row per feature: its EWMA settings and the changes they produce.
-        - `changes`: One row per change (both directions), ordered by feature, equipment and start
-          time.
-        - `series`: Signal, smoothed trend and confidence per feature and equipment (thinned for
-          display).
-        - `events`: The linked events (no rows without events).
-        - `events_evaluated`: Each linked event with its outcome, per feature (no rows without
-          events).
-        - `performance_by_equipment`: Detection results per feature and equipment.
-        - `holdout_folds`: Leave-one-event-out check: for each event, the settings tuning picks
-          when that event is hidden, and whether they still detect it (no rows with fewer than two
-          events).
-        - `trials`: Every parameter combination tried, per feature in trial order.
-
-        Charts, drawn with `result.plot(id)`:
-
-        - `ewma_series`: Change detection
-        - `confidence_series`: Confidence
-        - `parameters`: Feature summary
-        - `changes`: Changes
-        - `tuning_history`: Tuning history
-
-        Outputs you can save as datasets with `save_derived=`:
-
-        - `change_scores`: The dataset plus, per processed feature, the EWMA mean, spread,
-          magnitude, smoothed score, confidence and run length. Feed it to generate_alerts or
-          cluster_change_types.
-
-        Args:
-            dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
-                earlier run: `result.derived_input(name)`.
-            config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
-                arguments below are applied on top.
-            features: Signals to tune, each on its own: one is univariate, two to five
-                multivariate. Default: chosen from the data.
-            direction: Which changes the tuning target counts and the charts show. One of `"both"`,
-                `"positive"`, `"negative"`. Default: `"both"`.
-            objective: What tuning maximises. Recall, precision and F1 score the changes against
-                the linked events; change count looks for the most changes inside the allowed
-                range. One of `"auto"` (Automatic), `"change_count"`, `"recall"`, `"precision"`,
-                `"f1"` (F1 score). Default: `"auto"`.
-            min_positive_changes: Fewest positive changes accepted, counted over all equipment;
-                bounds every objective. Allowed: from 0 up to 50. Default: `1`.
-            max_positive_changes: Most positive changes accepted, counted over all equipment;
-                bounds every objective. Allowed: from 1 up to 50. Default: `5`.
-            min_negative_changes: Fewest negative changes accepted, counted over all equipment;
-                bounds every objective. Allowed: from 0 up to 50. Default: `1`.
-            max_negative_changes: Most negative changes accepted, counted over all equipment;
-                bounds every objective. Allowed: from 1 up to 50. Default: `5`.
-            min_changes: Fewest changes accepted in the counted direction(s) together, over all
-                equipment; bounds every objective. With events, set to the number of events so that
-                each one can be found. Allowed: from 0 up to 100. Default: `0`.
-            min_days_to_event: A change counts as detecting an event that happens on or after its
-                start and at most this many days after its end. Allowed: from 0 days. Default:
-                `10.0`. Advanced.
-            max_lead_days: Only changes that start at most this many days before an event count as
-                warning of it, so long changes that merely overlap an event are not counted as
-                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_gap_days: When the readings of an equipment stop for longer than this many
-                days, start learning its normal level again from the readings after the gap.
-                Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_events: Start learning the normal level again after every linked event of
-                the equipment, for example after a repair or a part change. Default: `False`.
-                Advanced.
-            n_trials: Number of parameter combinations tried for each feature. Allowed: from 10 up
-                to 1000. Default: `120`. Advanced.
-            pre_n: How many of the first readings set the normal level; held fixed during the
-                search. Allowed: from 3 up to 38. Default: `14`. Advanced.
-            events: Events for this run: left out uses the linked events dataset; `None` runs
-                without events.
-            inputs: Extra datasets by name, for the inputs listed under Data needed.
-            seed: Random seed; the same data, settings and seed give the same result.
-            name: A label for the run.
-            save_derived: Outputs to save as datasets when the run succeeds (`"all"` for every
-                one).
-            wait: `True` waits for the result; `False` returns the queued `Run` at once.
-            timeout: Seconds to wait (`None` waits as long as it takes).
-            progress: `None` shows a progress line, `False` is silent, or a callable `(fraction,
-                message)` receives every update.
-
-        Returns:
-            Result: the finished run's result (a `Run` when `wait=False`).
-
-        Raises:
-            ValidationError: a setting was rejected.
-            ConflictError: the dataset is not ready or not mapped.
-            RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
-        """
-        return self.run(
-            "tune",
-            dataset,
-            config,
-            events=events,
-            inputs=inputs,
-            seed=seed,
-            name=name,
-            save_derived=save_derived,
-            wait=wait,
-            timeout=timeout,
-            progress=progress,
-            **_given(
-                features=features,
-                direction=direction,
-                objective=objective,
-                min_positive_changes=min_positive_changes,
-                max_positive_changes=max_positive_changes,
-                min_negative_changes=min_negative_changes,
-                max_negative_changes=max_negative_changes,
-                min_changes=min_changes,
-                min_days_to_event=min_days_to_event,
-                max_lead_days=max_lead_days,
-                reset_after_gap_days=reset_after_gap_days,
-                reset_after_events=reset_after_events,
-                n_trials=n_trials,
-                pre_n=pre_n,
-            ),
-        )
-
-    def detect(
-        self,
-        dataset: DatasetRef | DerivedInput,
-        config: dict[str, Any] | Suggestion | None = None,
-        *,
-        ewma: list[dict[str, Any]] | Unset | None = UNSET,
-        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
-        min_days_to_event: float | Unset = UNSET,
-        max_lead_days: float | Unset | None = UNSET,
-        reset_after_gap_days: float | Unset | None = UNSET,
-        reset_after_events: bool | Unset = UNSET,
-        events: Dataset | str | Unset | None = UNSET,
-        inputs: dict[str, DatasetRef] | None = None,
-        seed: int = 42,
-        name: str | None = None,
-        save_derived: list[str] | Literal["all"] | None = None,
-        wait: bool = True,
-        timeout: float | None = None,
-        progress: ProgressArg = None,
-    ) -> Result | Run:
-        """Detect changes.
-
-        Applies given EWMA settings to each feature and lists the changes; no search.
-
-        **When to use.** When you already know the settings, or to adjust what `tune` found: a
-        smaller weight or forget factor reacts only to sustained shifts, a larger one to short
-        ones. Linked events are drawn on the charts and the changes are scored against them.
-
-        **Reading the output.** `changes` lists every run of rows whose confidence is at or beyond
-        +1 (a positive change) or -1 (a negative change), per feature and equipment; `parameters`
-        gives the settings and how many changes they produce. The settings apply to all equipment.
-        Next: `generate_alerts` on the `change_scores` dataset to turn the scores into alerts, or
-        `cluster_change_types` to group the changes by shape.
-
-        **With events.** A change detects an event when it starts at most `max_lead_days` before it
-        and ends no more than `min_days_to_event` days before it; `changes` gives each change's
-        status and lead time, `events_evaluated` each event's outcome (events that cannot be
-        detected, such as those in the first rows that set the baseline, are marked excluded and
-        left out of recall), and `performance_by_equipment` the results and false alarms per month
-        of each equipment.
+        Next: `select_features` to build the reduced dataset (the recommendation, plus any features
+        you add), `pairwise_relationships` to compare features of your own choice.
 
         Typical run time: seconds.
 
         Data needed:
 
-        - At least 30 rows.
-        - Events are optional: the linked events dataset is used when there is one.
-        - Events are drawn on the charts and the changes are scored against them.
+        - At least 3 rows.
+        - Any timeseries dataset with at least 2 numeric features.
 
         What the result holds:
 
         `result.summary` holds:
 
-        - `features` (list): Features processed.
-        - `direction` (string): Direction the charts mark and the objective counts.
-        - `total_changes` (int): Changes over all features and equipment.
-        - `positive_changes` (int)
-        - `negative_changes` (int)
-        - `equipment_count` (int)
-        - `events_used` (bool)
-        - `tp` (int): Events detected (null without events).
-        - `fn` (int): Events missed (null without events).
-        - `fp` (int): Detections without an event after them (null without events).
-        - `recall_pct` (float): 0-100; null without events.
-        - `precision_pct` (float): 0-100; null without events.
-        - `f1_pct` (float): 0-100; null without events.
-        - `lead_time_min_days` (float): Null without detected events.
-        - `lead_time_p10_days` (float)
-        - `lead_time_median_days` (float)
-        - `lead_time_p90_days` (float)
-        - `lead_time_max_days` (float)
-        - `events_detectable` (int): Events that could be detected (the recall denominator).
-        - `events_excluded` (int): Events left out because they could not be detected (before the
-          data or its warm-up, after it ends, or on equipment without data).
-        - `max_lead_days` (float): Longest warning time counted, in days.
+        - `features_analysed` (int): Features that vary and were compared.
+        - `features_excluded` (list): Constant or empty features left out.
+        - `incomplete_pairs` (int): Feature pairs with too little overlapping data.
+        - `similarity_threshold` (float)
+        - `max_abs_correlation` (float): Strongest |correlation| of any pair.
+        - `groups` (int)
+        - `features_grouped` (int)
+        - `features_ungrouped` (int)
+        - `cutoff` (float): Distance at which the map is cut; empty if no groups.
+        - `recommended_features` (list)
+        - `recommended_count` (int)
+        - `scope` (string): within_equipment | fleet.
+        - `min_periods` (int): Minimum shared rows for a correlation.
+        - `sparse_pairs` (int): Pairs left out for too few shared rows.
+        - `loosely_linked_groups` (int): Groups held together only by a chain of members.
 
         Tables, read with `result.table(name)`:
 
-        - `parameters`: One row per feature: its EWMA settings and the changes they produce.
-        - `changes`: One row per change (both directions), ordered by feature, equipment and start
-          time.
-        - `series`: Signal, smoothed trend and confidence per feature and equipment (thinned for
-          display).
-        - `events`: The linked events (no rows without events).
-        - `events_evaluated`: Each linked event with its outcome, per feature (no rows without
-          events).
-        - `performance_by_equipment`: Detection results per feature and equipment.
+        - `feature_groups`: One row per analysed feature, ordered by group (ungrouped last), then
+          similarity score (highest first), then feature name.
+        - `correlations`: The full correlation matrix, one row per cell; grouped features first in
+          group order, then the ungrouped ones, so a heatmap shows groups as blocks.
+        - `group_summary`: One row per group of related features.
+        - `dendrogram_segments`: Dendrogram of the grouped features: 4 points per link, ordered by
+          link and point.
+        - `dendrogram_leaves`: Leaf labels of the dendrogram, ordered by position.
+        - `sparse_pairs`: Feature pairs with fewer shared rows than the minimum; their correlation
+          is left out.
+        - `group_points`: Rows drawn in the pair plots: for each group (in group order) an evenly
+          spaced sample of the rows with the raw values of its most representative members (up to
+          5). One float column per drawn feature follows the fixed columns; it is empty outside its
+          group's rows.
 
         Charts, drawn with `result.plot(id)`:
 
-        - `ewma_series`: Change detection
-        - `confidence_series`: Confidence
-        - `parameters`: Feature summary
-        - `changes`: Changes
-
-        Outputs you can save as datasets with `save_derived=`:
-
-        - `change_scores`: The dataset plus, per processed feature, the EWMA mean, spread,
-          magnitude, smoothed score, confidence and run length. Feed it to generate_alerts or
-          cluster_change_types.
+        - `dendrogram`: Feature similarity map
+        - `correlation_heatmap`: Correlation heatmap
+        - `group_pairs`: Pair plots of a group
+        - `feature_groups`: Feature groups
+        - `group_summary`: Groups
 
         Args:
             dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
                 earlier run: `result.derived_input(name)`.
             config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
                 arguments below are applied on top.
-            ewma: One row of settings per feature to analyse. Default: chosen from the data.
-                Each item is a dict with:
-
-                - `feature` (str): The signal these settings apply to. Default: none. Required.
-                - `pre_n` (int): How many of the first readings set the normal level the rest is
-                  compared with. More readings give a steadier baseline but start detecting later.
-                  Allowed: from 3 up to 38. Default: `14`.
-                - `forget_factor` (float): How quickly the normal level follows the signal. Small
-                  values (0.05) keep a long memory, so slow drifts show as changes; large values
-                  (0.5) adapt fast and flag only sudden shifts. Allowed: from 0.01 up to 1.
-                  Default: `0.1`.
-                - `weight` (float): How much each new reading counts. Small values (0.1) smooth out
-                  noise and react only to sustained shifts; large values (0.8) react to short ones
-                  too. Allowed: from 0.01 up to 1. Default: `0.3`.
-                - `threshold` (float): How far the smoothed signal must move from normal before a
-                  change is flagged. Higher means fewer, clearer changes; lower catches smaller
-                  ones. Allowed: above 0. Default: `1.0`.
-                - `mag_limit` (float): Ignore shifts smaller than this, in the signal's own units
-                  (0 keeps every shift). Use it to drop changes too small to matter. Allowed: from
-                  0. Default: `0.0`.
-                - `direction` (Literal["both", "positive", "negative"] | None): Which changes of
-                  this signal count: positive, negative or both. Leave empty to use the change
-                  direction chosen for the whole run. One of `"both"`, `"positive"`, `"negative"`.
-                  Default: chosen from the data.
-            direction: Which changes count, for every feature: positive, negative or both. The
-                charts mark and, with events, score these; the changes table always lists both. One
-                of `"both"`, `"positive"`, `"negative"`. Default: `"both"`.
-            min_days_to_event: A change counts as detecting an event that happens on or after its
-                start and at most this many days after its end. Allowed: from 0 days. Default:
-                `10.0`. Advanced.
-            max_lead_days: Only changes that start at most this many days before an event count as
-                warning of it, so long changes that merely overlap an event are not counted as
-                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_gap_days: When the readings of an equipment stop for longer than this many
-                days, start learning its normal level again from the readings after the gap.
-                Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_events: Start learning the normal level again after every linked event of
-                the equipment, for example after a repair or a part change. Default: `False`.
+            features: Signals to compare with each other. Default: chosen from the data.
+            similarity_threshold: Two features are related when the absolute value of their
+                correlation is strictly greater than this. Allowed: from 0 up to 1. Default:
+                `0.75`.
+            method: How the correlation between two features is measured. One of `"pearson"`,
+                `"spearman"` (Spearman (rank)), `"kendall"` (Kendall (rank)). Default: `"pearson"`.
                 Advanced.
+            scope: Within each equipment: each feature is first centred on its equipment's median,
+                so the correlation shows how features move together inside an equipment. Whole
+                fleet: the raw values of every equipment are pooled, so a difference in level
+                between equipment can look like a correlation. One of `"within_equipment"` (Within
+                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
+            min_periods: A pair of features is only correlated when both have a value on at least
+                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
+                3 up to 100000. Default: `30`. Advanced.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -1050,231 +796,7 @@ class ChangeDetection(ModuleNamespace):
             RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
         """
         return self.run(
-            "detect",
-            dataset,
-            config,
-            events=events,
-            inputs=inputs,
-            seed=seed,
-            name=name,
-            save_derived=save_derived,
-            wait=wait,
-            timeout=timeout,
-            progress=progress,
-            **_given(
-                ewma=ewma,
-                direction=direction,
-                min_days_to_event=min_days_to_event,
-                max_lead_days=max_lead_days,
-                reset_after_gap_days=reset_after_gap_days,
-                reset_after_events=reset_after_events,
-            ),
-        )
-
-    def generate_alerts(
-        self,
-        dataset: DatasetRef | DerivedInput,
-        config: dict[str, Any] | Suggestion | None = None,
-        *,
-        features: list[str] | Unset | None = UNSET,
-        ewma: list[dict[str, Any]] | Unset | None = UNSET,
-        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
-        objective: Literal["auto", "alert_count", "recall", "precision", "f1"] | Unset = UNSET,
-        min_alerts: int | Unset = UNSET,
-        max_alerts: int | Unset = UNSET,
-        prediction_threshold: float | Unset | None = UNSET,
-        counter_threshold: int | Unset | None = UNSET,
-        min_days_to_event: float | Unset = UNSET,
-        max_lead_days: float | Unset | None = UNSET,
-        reset_after_gap_days: float | Unset | None = UNSET,
-        reset_after_events: bool | Unset = UNSET,
-        evaluation_window: int | Unset = UNSET,
-        n_trials: int | Unset = UNSET,
-        events: Dataset | str | Unset | None = UNSET,
-        inputs: dict[str, DatasetRef] | None = None,
-        seed: int = 42,
-        name: str | None = None,
-        save_derived: list[str] | Literal["all"] | None = None,
-        wait: bool = True,
-        timeout: float | None = None,
-        progress: ProgressArg = None,
-    ) -> Result | Run:
-        """Generate alerts.
-
-        Combines the confidence scores of the chosen features into one score, raises an alert where
-        it stays above a threshold, and scores the alerts against events.
-
-        **When to use.** After `tune` or `detect`, on their `change_scores` dataset (or on raw data
-        with EWMA settings). The alert threshold and the number of consecutive rows required are
-        tuned unless you fix them.
-
-        **Reading the output.** `alerts` has one row per alert; with events each is a true positive
-        (an event follows within the allowed days) or a false positive. `recall_pct`,
-        `precision_pct` and `f1_pct` are percentages (0-100). `tp` and `fn` count events, `fp`
-        counts alerts, so `tp + fp` is not the number of alerts. Lead times are days from an
-        alert's start to the event; an alert that starts more than `max_lead_days` before an event
-        does not count as warning of it. Events that could not be detected (before the data or its
-        warm-up, after it ends) are listed as excluded and left out of recall.
-        `score_contributions` shows which feature drives each alert, `performance_by_equipment` the
-        results and false alarms per month of each equipment. When the thresholds were searched,
-        the `holdout_*` scores (each event hidden in turn) are the fairer estimate of how they will
-        do on new events.
-
-        Typical run time: tens_of_seconds.
-
-        Data needed:
-
-        - At least 30 rows.
-        - Events are optional: the linked events dataset is used when there is one.
-        - Runs on a change_scores dataset, or on raw features when `ewma` is given.
-
-        What the result holds:
-
-        `result.summary` holds:
-
-        - `features` (list)
-        - `direction` (string)
-        - `objective` (string): The metric maximised (resolved).
-        - `events_used` (bool)
-        - `prediction_threshold` (float): Alert threshold used.
-        - `counter_threshold` (int): Consecutive rows required.
-        - `alerts_total` (int)
-        - `tp` (int): Events detected (null without events).
-        - `fn` (int): Events missed (null without events).
-        - `fp` (int): Detections without an event after them (null without events).
-        - `recall_pct` (float): 0-100; null without events.
-        - `precision_pct` (float): 0-100; null without events.
-        - `f1_pct` (float): 0-100; null without events.
-        - `lead_time_min_days` (float): Null without detected events.
-        - `lead_time_p10_days` (float)
-        - `lead_time_median_days` (float)
-        - `lead_time_p90_days` (float)
-        - `lead_time_max_days` (float)
-        - `events_detectable` (int): Events that could be detected (the recall denominator).
-        - `events_excluded` (int): Events left out because they could not be detected (before the
-          data or its warm-up, after it ends, or on equipment without data).
-        - `max_lead_days` (float): Longest warning time counted, in days.
-        - `best_score` (float): Objective value of the settings used.
-        - `holdout_recall_pct` (float): Share of events found by settings tuned without them (leave
-          one event out); null with fewer than two events.
-        - `holdout_precision_pct` (float): Precision of the held-out settings.
-        - `holdout_f1_pct` (float): F1 of the held-out settings.
-        - `holdout_parameter_changes` (int): Folds whose chosen settings differ from the ones tuned
-          on every event; many means the choice is unstable.
-        - `holdout_folds` (int): Number of held-out events checked.
-
-        Tables, read with `result.table(name)`:
-
-        - `alerts`: One row per alert, ordered by equipment and start time.
-        - `events_evaluated`: The events with their outcome (no rows without events).
-        - `detections`: Events with their outcome plus the alerts that matched no event, in time
-          order.
-        - `confusion`: Counts of detected events, missed events and alerts without an event.
-        - `score_series`: The combined score per equipment over time (thinned for display).
-        - `score_contributions`: Each feature's term in the score, from 10 rows before to 5 rows
-          after every alert.
-        - `confidence_by_equipment`: Signed confidence statistics per equipment and feature
-          (negative values are negative changes).
-        - `trials`: Every threshold combination tried (no rows when nothing was tuned).
-        - `performance_by_equipment`: Alert results per equipment.
-        - `holdout_folds`: Leave-one-event-out check: for each event, the thresholds the search
-          picks when that event is hidden, and whether they still detect it (no rows with fewer
-          than two events).
-
-        Charts, drawn with `result.plot(id)`:
-
-        - `alerts_timeline`: Alerts over time
-        - `confidence_by_equipment`: Confidence by equipment
-        - `alert_contributions`: What drives each alert
-        - `confusion`: Alerts against events
-        - `detections`: Detections
-        - `alerts`: Alerts
-
-        Args:
-            dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
-                earlier run: `result.derived_input(name)`.
-            config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
-                arguments below are applied on top.
-            features: Signals whose confidence scores are combined into the alert score. Default:
-                chosen from the data.
-            ewma: Compute the confidence scores from the raw signals with these settings instead of
-                reading them from the dataset. Default: chosen from the data.
-                Each item is a dict with:
-
-                - `feature` (str): The signal these settings apply to. Default: none. Required.
-                - `pre_n` (int): How many of the first readings set the normal level the rest is
-                  compared with. More readings give a steadier baseline but start detecting later.
-                  Allowed: from 3 up to 38. Default: `14`.
-                - `forget_factor` (float): How quickly the normal level follows the signal. Small
-                  values (0.05) keep a long memory, so slow drifts show as changes; large values
-                  (0.5) adapt fast and flag only sudden shifts. Allowed: from 0.01 up to 1.
-                  Default: `0.1`.
-                - `weight` (float): How much each new reading counts. Small values (0.1) smooth out
-                  noise and react only to sustained shifts; large values (0.8) react to short ones
-                  too. Allowed: from 0.01 up to 1. Default: `0.3`.
-                - `threshold` (float): How far the smoothed signal must move from normal before a
-                  change is flagged. Higher means fewer, clearer changes; lower catches smaller
-                  ones. Allowed: above 0. Default: `1.0`.
-                - `mag_limit` (float): Ignore shifts smaller than this, in the signal's own units
-                  (0 keeps every shift). Use it to drop changes too small to matter. Allowed: from
-                  0. Default: `0.0`.
-                - `direction` (Literal["both", "positive", "negative"] | None): Which changes of
-                  this signal count: positive, negative or both. Leave empty to use the change
-                  direction chosen for the whole run. One of `"both"`, `"positive"`, `"negative"`.
-                  Default: chosen from the data.
-            direction: Alert on positive changes, negative changes or both. A direction set for a
-                signal in the EWMA settings takes precedence for that signal. One of `"both"`,
-                `"positive"`, `"negative"`. Default: `"both"`.
-            objective: What the threshold search maximises. Recall, precision and F1 score the
-                alerts against the linked events; alert count looks for the most alerts inside the
-                range. One of `"auto"` (Automatic), `"alert_count"`, `"recall"`, `"precision"`,
-                `"f1"` (F1 score). Default: `"auto"`.
-            min_alerts: Fewest alerts accepted, counted over all equipment; bounds every objective.
-                Allowed: from 0. Default: `5`.
-            max_alerts: Most alerts accepted, counted over all equipment; bounds every objective.
-                Allowed: from 1. Default: `20`.
-            prediction_threshold: The combined score must reach this value to raise an alert.
-                Allowed: above 0. Default: chosen from the data.
-            counter_threshold: Number of consecutive rows at or above the threshold before an alert
-                starts. Allowed: from 1 up to 20. Default: chosen from the data.
-            min_days_to_event: An alert counts as detecting an event that happens on or after its
-                start and at most this many days after its end. Allowed: from 0 days. Default:
-                `10.0`. Advanced.
-            max_lead_days: Only alerts that start at most this many days before an event count as
-                warning of it, so long alerts that merely overlap an event are not counted as
-                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_gap_days: When the readings of an equipment stop for longer than this many
-                days, start learning its normal level again from the readings after the gap.
-                Allowed: above 0 days. Default: chosen from the data. Advanced.
-            reset_after_events: Start learning the normal level again after every linked event of
-                the equipment, for example after a repair or a part change. Default: `False`.
-                Advanced.
-            evaluation_window: Alerts closer together than this many rows are merged into one.
-                Allowed: from 1 up to 1000 rows. Default: `1`. Advanced.
-            n_trials: Number of threshold combinations tried. Allowed: from 5 up to 500. Default:
-                `50`. Advanced.
-            events: Events for this run: left out uses the linked events dataset; `None` runs
-                without events.
-            inputs: Extra datasets by name, for the inputs listed under Data needed.
-            seed: Random seed; the same data, settings and seed give the same result.
-            name: A label for the run.
-            save_derived: Outputs to save as datasets when the run succeeds (`"all"` for every
-                one).
-            wait: `True` waits for the result; `False` returns the queued `Run` at once.
-            timeout: Seconds to wait (`None` waits as long as it takes).
-            progress: `None` shows a progress line, `False` is silent, or a callable `(fraction,
-                message)` receives every update.
-
-        Returns:
-            Result: the finished run's result (a `Run` when `wait=False`).
-
-        Raises:
-            ValidationError: a setting was rejected.
-            ConflictError: the dataset is not ready or not mapped.
-            RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
-        """
-        return self.run(
-            "generate_alerts",
+            "group_features",
             dataset,
             config,
             events=events,
@@ -1287,34 +809,24 @@ class ChangeDetection(ModuleNamespace):
             progress=progress,
             **_given(
                 features=features,
-                ewma=ewma,
-                direction=direction,
-                objective=objective,
-                min_alerts=min_alerts,
-                max_alerts=max_alerts,
-                prediction_threshold=prediction_threshold,
-                counter_threshold=counter_threshold,
-                min_days_to_event=min_days_to_event,
-                max_lead_days=max_lead_days,
-                reset_after_gap_days=reset_after_gap_days,
-                reset_after_events=reset_after_events,
-                evaluation_window=evaluation_window,
-                n_trials=n_trials,
+                similarity_threshold=similarity_threshold,
+                method=method,
+                scope=scope,
+                min_periods=min_periods,
             ),
         )
 
-    def cluster_change_types(
+    def pairwise_relationships(
         self,
         dataset: DatasetRef | DerivedInput,
         config: dict[str, Any] | Suggestion | None = None,
         *,
-        feature: str | Unset | None = UNSET,
-        ewma: dict[str, Any] | Unset | None = UNSET,
-        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
-        n_clusters: int | Unset | None = UNSET,
-        window_before: int | Unset = UNSET,
-        window_after: int | Unset = UNSET,
-        tags: dict[str, Any] | Unset = UNSET,
+        features: list[str] | Unset | None = UNSET,
+        max_points: int | Unset = UNSET,
+        histogram_bins: int | Unset = UNSET,
+        method: Literal["pearson", "spearman", "kendall"] | Unset = UNSET,
+        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
+        min_periods: int | Unset = UNSET,
         events: Dataset | str | Unset | None = UNSET,
         inputs: dict[str, DatasetRef] | None = None,
         seed: int = 42,
@@ -1324,73 +836,75 @@ class ChangeDetection(ModuleNamespace):
         timeout: float | None = None,
         progress: ProgressArg = None,
     ) -> Result | Run:
-        """Cluster change types.
+        """Pairwise relationships.
 
-        Groups the detected changes of one feature by the shape of the signal around them and lets
-        you name the groups.
+        Scatter plots, correlations and histograms of a handful of features, to check how they
+        relate.
 
-        **When to use.** After `tune` or `detect`, to see whether the changes of a feature fall
-        into a few recurring shapes (steps, ramps). It needs at least four changes to choose the
-        number of clusters itself.
+        Use it after `group_features` to look inside a group: pick 2 to 8 features (by default up
+        to 5 members of the largest group). Points on a tight line confirm that two features carry
+        the same information; a cloud means they do not. The scatter plots show an evenly spaced
+        sample of the rows; correlations, histograms and ranges use every row. Correlations are
+        measured within each equipment by default (each feature centred on its equipment's median);
+        the scatter plots show the raw values.
 
-        **Reading the output.** `cluster_shapes` draws every change with the centre of its cluster;
-        a silhouette near 1 means a change fits its cluster well, near 0 or below that it does not.
-        Clustering is repeatable, so run again with `tags` (cluster number to change type) to label
-        the same clusters.
-
-        Typical run time: tens_of_seconds.
+        Typical run time: seconds.
 
         Data needed:
 
-        - At least 30 rows.
-        - Runs on a change_scores dataset, or on a raw feature when `ewma` is given.
+        - At least 3 rows.
+        - Any timeseries dataset with at least 2 numeric features.
 
         What the result holds:
 
         `result.summary` holds:
 
-        - `feature` (string)
-        - `n_changes` (int): Changes clustered.
-        - `n_clusters` (int)
-        - `n_clusters_automatic` (bool): Whether the number was chosen for you.
-        - `silhouette_avg` (float): Mean silhouette, -1 to 1.
-        - `tagged_clusters` (int)
+        - `features` (list)
+        - `rows` (int): Rows in the dataset.
+        - `rows_drawn` (int): Rows shown in each scatter plot.
+        - `strongest_pair` (string): The two most strongly correlated features.
+        - `strongest_correlation` (float): -1 to 1.
+        - `scope` (string): within_equipment | fleet.
+        - `sparse_pairs` (int): Pairs left out for too few shared rows.
 
         Tables, read with `result.table(name)`:
 
-        - `change_clusters`: One row per clustered change: positive changes first, then negative,
-          each by equipment and start time.
-        - `cluster_members`: The normalised shape of every change, one row per sample.
-        - `cluster_centres`: The centre shape of every cluster.
-        - `silhouette_by_k`: Mean silhouette for each number of clusters tried.
-        - `cluster_summary`: One row per cluster.
+        - `pair_correlations`: Correlation of every ordered pair of the selected features, the
+          diagonal included.
+        - `pair_points`: The rows drawn in the scatter plots, in dataset order; one float column
+          per selected feature follows the fixed columns.
+        - `histograms`: Equal-width histogram of each selected feature over all rows.
+        - `feature_ranges`: Range of each selected feature over all rows.
+        - `sparse_pairs`: Feature pairs with fewer shared rows than the minimum; their correlation
+          is left out.
 
         Charts, drawn with `result.plot(id)`:
 
-        - `cluster_shapes`: Change shapes by cluster
-        - `silhouette_by_k`: Silhouette by number of clusters
-        - `silhouette_samples`: Silhouette of each change
-        - `cluster_summary`: Clusters
+        - `pair_grid`: Pairwise relationships
+        - `pair_correlations`: Correlation of the selected features
+        - `histograms`: Distribution of each feature
 
         Args:
             dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
                 earlier run: `result.derived_input(name)`.
             config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
                 arguments below are applied on top.
-            feature: The signal whose changes are clustered by shape. Default: chosen from the
-                data.
-            ewma: Compute the confidence scores from the raw signal with these settings instead of
-                reading them from the dataset. Default: chosen from the data.
-            direction: Which changes to cluster. One of `"both"`, `"positive"`, `"negative"`.
-                Default: `"both"`.
-            n_clusters: How many shapes to look for. Allowed: from 2 up to 9. Default: chosen from
-                the data.
-            window_before: Rows of the signal taken before the start of each change. Allowed: from
-                0 up to 500 rows. Default: `20`. Advanced.
-            window_after: Rows of the signal taken after the end of each change. Allowed: from 0 up
-                to 500 rows. Default: `20`. Advanced.
-            tags: Name the clusters: cluster number to one of step_down, step_up, stable,
-                sustained_step_up, sustained_step_down, ramp_down, ramp_up. Default: empty.
+            features: Signals to plot against each other (2 to 8). Default: chosen from the data.
+            max_points: Rows drawn in each scatter plot: an evenly spaced sample over the dataset
+                order. Allowed: from 100 up to 20000. Default: `2000`.
+            histogram_bins: Number of bins of each feature's histogram. Allowed: from 5 up to 100.
+                Default: `10`.
+            method: How the correlation between two features is measured. One of `"pearson"`,
+                `"spearman"` (Spearman (rank)), `"kendall"` (Kendall (rank)). Default: `"pearson"`.
+                Advanced.
+            scope: Within each equipment: each feature is first centred on its equipment's median,
+                so the correlation shows how features move together inside an equipment. Whole
+                fleet: the raw values of every equipment are pooled, so a difference in level
+                between equipment can look like a correlation. One of `"within_equipment"` (Within
+                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
+            min_periods: A pair of features is only correlated when both have a value on at least
+                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
+                3 up to 100000. Default: `30`. Advanced.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -1412,7 +926,7 @@ class ChangeDetection(ModuleNamespace):
             RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
         """
         return self.run(
-            "cluster_change_types",
+            "pairwise_relationships",
             dataset,
             config,
             events=events,
@@ -1424,13 +938,130 @@ class ChangeDetection(ModuleNamespace):
             timeout=timeout,
             progress=progress,
             **_given(
-                feature=feature,
-                ewma=ewma,
-                direction=direction,
-                n_clusters=n_clusters,
-                window_before=window_before,
-                window_after=window_after,
-                tags=tags,
+                features=features,
+                max_points=max_points,
+                histogram_bins=histogram_bins,
+                method=method,
+                scope=scope,
+                min_periods=min_periods,
+            ),
+        )
+
+    def select_features(
+        self,
+        dataset: DatasetRef | DerivedInput,
+        config: dict[str, Any] | Suggestion | None = None,
+        *,
+        features: list[str] | Unset | None = UNSET,
+        similarity_threshold: float | Unset = UNSET,
+        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
+        min_periods: int | Unset = UNSET,
+        context_columns: list[str] | Unset | None = UNSET,
+        events: Dataset | str | Unset | None = UNSET,
+        inputs: dict[str, DatasetRef] | None = None,
+        seed: int = 42,
+        name: str | None = None,
+        save_derived: list[str] | Literal["all"] | None = None,
+        wait: bool = True,
+        timeout: float | None = None,
+        progress: ProgressArg = None,
+    ) -> Result | Run:
+        """Build reduced dataset.
+
+        Keeps the chosen features (by default one per group plus every ungrouped feature) and
+        returns the reduced dataset.
+
+        Use it when you have decided which features to keep. Leave the features empty to take the
+        recommendation of `group_features` at the given similarity level. The table says for every
+        feature whether it is kept and, if not, which kept feature makes it redundant. Save the
+        derived dataset `selected_features` to run other modules on the reduced data.
+
+        Typical run time: seconds.
+
+        Data needed:
+
+        - At least 3 rows.
+        - Any timeseries dataset with at least 2 numeric features.
+
+        What the result holds:
+
+        `result.summary` holds:
+
+        - `features_selected` (list)
+        - `features_dropped` (list)
+        - `context_columns` (list)
+        - `rows` (int)
+        - `columns` (int): Columns of the reduced dataset.
+
+        Tables, read with `result.table(name)`:
+
+        - `selection`: One row per candidate feature, in dataset order.
+
+        Charts, drawn with `result.plot(id)`:
+
+        - `selection`: Feature selection
+
+        Outputs you can save as datasets with `save_derived=`:
+
+        - `selected_features`: All rows of the dataset, reduced to the selected features and
+          context columns.
+
+        Args:
+            dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
+                earlier run: `result.derived_input(name)`.
+            config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
+                arguments below are applied on top.
+            features: Signals kept in the reduced dataset. Default: chosen from the data.
+            similarity_threshold: Similarity level of the grouping that recommends features and
+                explains the selection. Allowed: from 0 up to 1. Default: `0.75`.
+            scope: Within each equipment: each feature is first centred on its equipment's median,
+                so the correlation shows how features move together inside an equipment. Whole
+                fleet: the raw values of every equipment are pooled, so a difference in level
+                between equipment can look like a correlation. One of `"within_equipment"` (Within
+                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
+            min_periods: A pair of features is only correlated when both have a value on at least
+                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
+                3 up to 100000. Default: `30`. Advanced.
+            context_columns: Other columns copied to the reduced dataset for reference. Default:
+                chosen from the data.
+            events: Events for this run: left out uses the linked events dataset; `None` runs
+                without events.
+            inputs: Extra datasets by name, for the inputs listed under Data needed.
+            seed: Random seed; the same data, settings and seed give the same result.
+            name: A label for the run.
+            save_derived: Outputs to save as datasets when the run succeeds (`"all"` for every
+                one).
+            wait: `True` waits for the result; `False` returns the queued `Run` at once.
+            timeout: Seconds to wait (`None` waits as long as it takes).
+            progress: `None` shows a progress line, `False` is silent, or a callable `(fraction,
+                message)` receives every update.
+
+        Returns:
+            Result: the finished run's result (a `Run` when `wait=False`).
+
+        Raises:
+            ValidationError: a setting was rejected.
+            ConflictError: the dataset is not ready or not mapped.
+            RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
+        """
+        return self.run(
+            "select_features",
+            dataset,
+            config,
+            events=events,
+            inputs=inputs,
+            seed=seed,
+            name=name,
+            save_derived=save_derived,
+            wait=wait,
+            timeout=timeout,
+            progress=progress,
+            **_given(
+                features=features,
+                similarity_threshold=similarity_threshold,
+                scope=scope,
+                min_periods=min_periods,
+                context_columns=context_columns,
             ),
         )
 
@@ -2607,33 +2238,47 @@ class Explainability(ModuleNamespace):
         )
 
 
-class FeatureIntelligence(ModuleNamespace):
-    """Feature Intelligence (`feature_intelligence`).
+class ChangeDetection(ModuleNamespace):
+    """Change Detection (`change_detection`).
 
-    Finds sensors that carry the same information and helps you keep one of each group.
+    Finds when a signal starts behaving differently, per equipment, and checks whether those
+    changes line up with known events.
 
-    Answers: *which sensors carry the same information, and which one of each group should I keep?*
-    Start with `group_features`, inspect a group with `pairwise_relationships`, then build the
-    reduced dataset with `select_features`. Works on any dataset with at least 2 numeric features;
-    events are not used. Trendability is a separate module (`trendability`).
+    Answers: *when did this asset start behaving differently, and do those changes line up with
+    known events?* A smoothed control chart (EWMA) gives every row a confidence score; a change is
+    a run of rows whose confidence is at or beyond +1 or -1.
+
+    Typical flow: `tune` (or `detect` with your own settings) → save the `change_scores` dataset →
+    `generate_alerts` to combine features into alerts and score them against events →
+    `cluster_change_types` to group the changes by shape.
 
     Operations:
 
-    - `group_features`: Group related features.
-    - `pairwise_relationships`: Pairwise relationships.
-    - `select_features`: Build reduced dataset.
+    - `tune`: Tune detection.
+    - `detect`: Detect changes.
+    - `generate_alerts`: Generate alerts.
+    - `cluster_change_types`: Cluster change types.
     """
 
-    def group_features(
+    def tune(
         self,
         dataset: DatasetRef | DerivedInput,
         config: dict[str, Any] | Suggestion | None = None,
         *,
         features: list[str] | Unset | None = UNSET,
-        similarity_threshold: float | Unset = UNSET,
-        method: Literal["pearson", "spearman", "kendall"] | Unset = UNSET,
-        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
-        min_periods: int | Unset = UNSET,
+        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
+        objective: Literal["auto", "change_count", "recall", "precision", "f1"] | Unset = UNSET,
+        min_positive_changes: int | Unset = UNSET,
+        max_positive_changes: int | Unset = UNSET,
+        min_negative_changes: int | Unset = UNSET,
+        max_negative_changes: int | Unset = UNSET,
+        min_changes: int | Unset = UNSET,
+        min_days_to_event: float | Unset = UNSET,
+        max_lead_days: float | Unset | None = UNSET,
+        reset_after_gap_days: float | Unset | None = UNSET,
+        reset_after_events: bool | Unset = UNSET,
+        n_trials: int | Unset = UNSET,
+        pre_n: int | Unset = UNSET,
         events: Dataset | str | Unset | None = UNSET,
         inputs: dict[str, DatasetRef] | None = None,
         seed: int = 42,
@@ -2643,105 +2288,150 @@ class FeatureIntelligence(ModuleNamespace):
         timeout: float | None = None,
         progress: ProgressArg = None,
     ) -> Result | Run:
-        """Group related features.
+        """Tune detection.
 
-        Finds groups of features that carry the same information and recommends one feature to keep
-        from each group.
+        Searches the EWMA settings of each chosen feature, against the linked events or towards a
+        wanted number of changes, and applies the best ones.
 
-        Use it to see which sensors move together. Two features are *related* when the absolute
-        value of their correlation is above the similarity level; related features are then merged
-        into groups along the similarity map (dendrogram). The level only decides which features
-        take part: the height at which the map is cut into groups is found automatically, and
-        features can be chained into one group through a common neighbour.
+        **When to use.** Start here: it finds how sensitive the detector should be for each
+        feature. With events linked it maximises F1 (or recall or precision) of the changes against
+        the events; without events it looks for the most changes inside the range you allow. One
+        feature is a univariate analysis, two to five a multivariate one.
 
-        Read the table: features with the same group number can stand in for each other, and the
-        similarity score says how well a feature represents its group (mean |correlation| with the
-        other members). Ungrouped features have no substitute, so they are always recommended. A
-        warning tells you when the level is above the strongest correlation in the data and nothing
-        can be grouped, and when a group is only held together by a chain of members.
+        **Reading the output.** `changes` lists every run of rows whose confidence is at or beyond
+        +1 (a positive change) or -1 (a negative change), per feature and equipment; `parameters`
+        gives the settings and how many changes they produce. The settings apply to all equipment.
+        Next: `generate_alerts` on the `change_scores` dataset to turn the scores into alerts, or
+        `cluster_change_types` to group the changes by shape.
 
-        By default the correlation is measured within each equipment, so a difference in level
-        between equipment does not count as a relationship; pairs with too few shared rows are
-        listed in `sparse_pairs` and not grouped.
+        **With events.** A change detects an event when it starts at most `max_lead_days` before it
+        and ends no more than `min_days_to_event` days before it; `changes` gives each change's
+        status and lead time, `events_evaluated` each event's outcome (events that cannot be
+        detected, such as those in the first rows that set the baseline, are marked excluded and
+        left out of recall), and `performance_by_equipment` the results and false alarms per month
+        of each equipment. `trials` and the tuning-history chart show every combination tried.
+        Scores are percentages (0-100) for the event metrics and counts for the change-count
+        metric. The tuned scores are measured on the same events the settings were chosen on, so
+        they flatter; `holdout_recall_pct`, `holdout_precision_pct` and `holdout_f1_pct` re-choose
+        the settings with each event hidden in turn and are the fairer estimate (`holdout_folds`
+        shows each case).
 
-        The pair plots (`group_pairs`, one group at a time) show how the members of a group move
-        together.
-
-        Next: `select_features` to build the reduced dataset (the recommendation, plus any features
-        you add), `pairwise_relationships` to compare features of your own choice.
-
-        Typical run time: seconds.
+        Typical run time: minutes.
 
         Data needed:
 
-        - At least 3 rows.
-        - Any timeseries dataset with at least 2 numeric features.
+        - At least 30 rows.
+        - Events are optional: the linked events dataset is used when there is one.
+        - Events change the default objective from change count to F1.
 
         What the result holds:
 
         `result.summary` holds:
 
-        - `features_analysed` (int): Features that vary and were compared.
-        - `features_excluded` (list): Constant or empty features left out.
-        - `incomplete_pairs` (int): Feature pairs with too little overlapping data.
-        - `similarity_threshold` (float)
-        - `max_abs_correlation` (float): Strongest |correlation| of any pair.
-        - `groups` (int)
-        - `features_grouped` (int)
-        - `features_ungrouped` (int)
-        - `cutoff` (float): Distance at which the map is cut; empty if no groups.
-        - `recommended_features` (list)
-        - `recommended_count` (int)
-        - `scope` (string): within_equipment | fleet.
-        - `min_periods` (int): Minimum shared rows for a correlation.
-        - `sparse_pairs` (int): Pairs left out for too few shared rows.
-        - `loosely_linked_groups` (int): Groups held together only by a chain of members.
+        - `features_tuned` (int)
+        - `features` (list)
+        - `objective` (string): The metric maximised (resolved).
+        - `direction` (string)
+        - `events_used` (bool): Whether the objective scored against events.
+        - `n_trials` (int): Trials per feature.
+        - `total_changes` (int): Changes over all features and equipment.
+        - `positive_changes` (int)
+        - `negative_changes` (int)
+        - `best_score` (float): Mean of the per-feature best objective values.
+        - `equipment_count` (int)
+        - `tp` (int): Events detected (null without events).
+        - `fn` (int): Events missed (null without events).
+        - `fp` (int): Detections without an event after them (null without events).
+        - `recall_pct` (float): 0-100; null without events.
+        - `precision_pct` (float): 0-100; null without events.
+        - `f1_pct` (float): 0-100; null without events.
+        - `lead_time_min_days` (float): Null without detected events.
+        - `lead_time_p10_days` (float)
+        - `lead_time_median_days` (float)
+        - `lead_time_p90_days` (float)
+        - `lead_time_max_days` (float)
+        - `events_detectable` (int): Events that could be detected (the recall denominator).
+        - `events_excluded` (int): Events left out because they could not be detected (before the
+          data or its warm-up, after it ends, or on equipment without data).
+        - `max_lead_days` (float): Longest warning time counted, in days.
+        - `holdout_recall_pct` (float): Share of events found by settings tuned without them (leave
+          one event out); null with fewer than two events.
+        - `holdout_precision_pct` (float): Precision of the held-out settings.
+        - `holdout_f1_pct` (float): F1 of the held-out settings.
+        - `holdout_parameter_changes` (int): Folds whose chosen settings differ from the ones tuned
+          on every event; many means the choice is unstable.
+        - `holdout_folds` (int): Number of held-out events checked.
 
         Tables, read with `result.table(name)`:
 
-        - `feature_groups`: One row per analysed feature, ordered by group (ungrouped last), then
-          similarity score (highest first), then feature name.
-        - `correlations`: The full correlation matrix, one row per cell; grouped features first in
-          group order, then the ungrouped ones, so a heatmap shows groups as blocks.
-        - `group_summary`: One row per group of related features.
-        - `dendrogram_segments`: Dendrogram of the grouped features: 4 points per link, ordered by
-          link and point.
-        - `dendrogram_leaves`: Leaf labels of the dendrogram, ordered by position.
-        - `sparse_pairs`: Feature pairs with fewer shared rows than the minimum; their correlation
-          is left out.
-        - `group_points`: Rows drawn in the pair plots: for each group (in group order) an evenly
-          spaced sample of the rows with the raw values of its most representative members (up to
-          5). One float column per drawn feature follows the fixed columns; it is empty outside its
-          group's rows.
+        - `parameters`: One row per feature: its EWMA settings and the changes they produce.
+        - `changes`: One row per change (both directions), ordered by feature, equipment and start
+          time.
+        - `series`: Signal, smoothed trend and confidence per feature and equipment (thinned for
+          display).
+        - `events`: The linked events (no rows without events).
+        - `events_evaluated`: Each linked event with its outcome, per feature (no rows without
+          events).
+        - `performance_by_equipment`: Detection results per feature and equipment.
+        - `holdout_folds`: Leave-one-event-out check: for each event, the settings tuning picks
+          when that event is hidden, and whether they still detect it (no rows with fewer than two
+          events).
+        - `trials`: Every parameter combination tried, per feature in trial order.
 
         Charts, drawn with `result.plot(id)`:
 
-        - `dendrogram`: Feature similarity map
-        - `correlation_heatmap`: Correlation heatmap
-        - `group_pairs`: Pair plots of a group
-        - `feature_groups`: Feature groups
-        - `group_summary`: Groups
+        - `ewma_series`: Change detection
+        - `confidence_series`: Confidence
+        - `parameters`: Feature summary
+        - `changes`: Changes
+        - `tuning_history`: Tuning history
+
+        Outputs you can save as datasets with `save_derived=`:
+
+        - `change_scores`: The dataset plus, per processed feature, the EWMA mean, spread,
+          magnitude, smoothed score, confidence and run length. Feed it to generate_alerts or
+          cluster_change_types.
 
         Args:
             dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
                 earlier run: `result.derived_input(name)`.
             config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
                 arguments below are applied on top.
-            features: Signals to compare with each other. Default: chosen from the data.
-            similarity_threshold: Two features are related when the absolute value of their
-                correlation is strictly greater than this. Allowed: from 0 up to 1. Default:
-                `0.75`.
-            method: How the correlation between two features is measured. One of `"pearson"`,
-                `"spearman"` (Spearman (rank)), `"kendall"` (Kendall (rank)). Default: `"pearson"`.
+            features: Signals to tune, each on its own: one is univariate, two to five
+                multivariate. Default: chosen from the data.
+            direction: Which changes the tuning target counts and the charts show. One of `"both"`,
+                `"positive"`, `"negative"`. Default: `"both"`.
+            objective: What tuning maximises. Recall, precision and F1 score the changes against
+                the linked events; change count looks for the most changes inside the allowed
+                range. One of `"auto"` (Automatic), `"change_count"`, `"recall"`, `"precision"`,
+                `"f1"` (F1 score). Default: `"auto"`.
+            min_positive_changes: Fewest positive changes accepted, counted over all equipment;
+                bounds every objective. Allowed: from 0 up to 50. Default: `1`.
+            max_positive_changes: Most positive changes accepted, counted over all equipment;
+                bounds every objective. Allowed: from 1 up to 50. Default: `5`.
+            min_negative_changes: Fewest negative changes accepted, counted over all equipment;
+                bounds every objective. Allowed: from 0 up to 50. Default: `1`.
+            max_negative_changes: Most negative changes accepted, counted over all equipment;
+                bounds every objective. Allowed: from 1 up to 50. Default: `5`.
+            min_changes: Fewest changes accepted in the counted direction(s) together, over all
+                equipment; bounds every objective. With events, set to the number of events so that
+                each one can be found. Allowed: from 0 up to 100. Default: `0`.
+            min_days_to_event: A change counts as detecting an event that happens on or after its
+                start and at most this many days after its end. Allowed: from 0 days. Default:
+                `10.0`. Advanced.
+            max_lead_days: Only changes that start at most this many days before an event count as
+                warning of it, so long changes that merely overlap an event are not counted as
+                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_gap_days: When the readings of an equipment stop for longer than this many
+                days, start learning its normal level again from the readings after the gap.
+                Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_events: Start learning the normal level again after every linked event of
+                the equipment, for example after a repair or a part change. Default: `False`.
                 Advanced.
-            scope: Within each equipment: each feature is first centred on its equipment's median,
-                so the correlation shows how features move together inside an equipment. Whole
-                fleet: the raw values of every equipment are pooled, so a difference in level
-                between equipment can look like a correlation. One of `"within_equipment"` (Within
-                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
-            min_periods: A pair of features is only correlated when both have a value on at least
-                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
-                3 up to 100000. Default: `30`. Advanced.
+            n_trials: Number of parameter combinations tried for each feature. Allowed: from 10 up
+                to 1000. Default: `120`. Advanced.
+            pre_n: How many of the first readings set the normal level; held fixed during the
+                search. Allowed: from 3 up to 10000. Default: `14`. Advanced.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -2763,7 +2453,7 @@ class FeatureIntelligence(ModuleNamespace):
             RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
         """
         return self.run(
-            "group_features",
+            "tune",
             dataset,
             config,
             events=events,
@@ -2776,24 +2466,33 @@ class FeatureIntelligence(ModuleNamespace):
             progress=progress,
             **_given(
                 features=features,
-                similarity_threshold=similarity_threshold,
-                method=method,
-                scope=scope,
-                min_periods=min_periods,
+                direction=direction,
+                objective=objective,
+                min_positive_changes=min_positive_changes,
+                max_positive_changes=max_positive_changes,
+                min_negative_changes=min_negative_changes,
+                max_negative_changes=max_negative_changes,
+                min_changes=min_changes,
+                min_days_to_event=min_days_to_event,
+                max_lead_days=max_lead_days,
+                reset_after_gap_days=reset_after_gap_days,
+                reset_after_events=reset_after_events,
+                n_trials=n_trials,
+                pre_n=pre_n,
             ),
         )
 
-    def pairwise_relationships(
+    def detect(
         self,
         dataset: DatasetRef | DerivedInput,
         config: dict[str, Any] | Suggestion | None = None,
         *,
-        features: list[str] | Unset | None = UNSET,
-        max_points: int | Unset = UNSET,
-        histogram_bins: int | Unset = UNSET,
-        method: Literal["pearson", "spearman", "kendall"] | Unset = UNSET,
-        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
-        min_periods: int | Unset = UNSET,
+        ewma: list[dict[str, Any]] | Unset | None = UNSET,
+        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
+        min_days_to_event: float | Unset = UNSET,
+        max_lead_days: float | Unset | None = UNSET,
+        reset_after_gap_days: float | Unset | None = UNSET,
+        reset_after_events: bool | Unset = UNSET,
         events: Dataset | str | Unset | None = UNSET,
         inputs: dict[str, DatasetRef] | None = None,
         seed: int = 42,
@@ -2803,75 +2502,359 @@ class FeatureIntelligence(ModuleNamespace):
         timeout: float | None = None,
         progress: ProgressArg = None,
     ) -> Result | Run:
-        """Pairwise relationships.
+        """Detect changes.
 
-        Scatter plots, correlations and histograms of a handful of features, to check how they
-        relate.
+        Applies given EWMA settings to each feature and lists the changes; no search.
 
-        Use it after `group_features` to look inside a group: pick 2 to 8 features (by default up
-        to 5 members of the largest group). Points on a tight line confirm that two features carry
-        the same information; a cloud means they do not. The scatter plots show an evenly spaced
-        sample of the rows; correlations, histograms and ranges use every row. Correlations are
-        measured within each equipment by default (each feature centred on its equipment's median);
-        the scatter plots show the raw values.
+        **When to use.** When you already know the settings, or to adjust what `tune` found: a
+        smaller weight or forget factor reacts only to sustained shifts, a larger one to short
+        ones. Linked events are drawn on the charts and the changes are scored against them.
+
+        **Reading the output.** `changes` lists every run of rows whose confidence is at or beyond
+        +1 (a positive change) or -1 (a negative change), per feature and equipment; `parameters`
+        gives the settings and how many changes they produce. The settings apply to all equipment.
+        Next: `generate_alerts` on the `change_scores` dataset to turn the scores into alerts, or
+        `cluster_change_types` to group the changes by shape.
+
+        **With events.** A change detects an event when it starts at most `max_lead_days` before it
+        and ends no more than `min_days_to_event` days before it; `changes` gives each change's
+        status and lead time, `events_evaluated` each event's outcome (events that cannot be
+        detected, such as those in the first rows that set the baseline, are marked excluded and
+        left out of recall), and `performance_by_equipment` the results and false alarms per month
+        of each equipment.
 
         Typical run time: seconds.
 
         Data needed:
 
-        - At least 3 rows.
-        - Any timeseries dataset with at least 2 numeric features.
+        - At least 30 rows.
+        - Events are optional: the linked events dataset is used when there is one.
+        - Events are drawn on the charts and the changes are scored against them.
+
+        What the result holds:
+
+        `result.summary` holds:
+
+        - `features` (list): Features processed.
+        - `direction` (string): Direction the charts mark and the objective counts.
+        - `total_changes` (int): Changes over all features and equipment.
+        - `positive_changes` (int)
+        - `negative_changes` (int)
+        - `equipment_count` (int)
+        - `events_used` (bool)
+        - `tp` (int): Events detected (null without events).
+        - `fn` (int): Events missed (null without events).
+        - `fp` (int): Detections without an event after them (null without events).
+        - `recall_pct` (float): 0-100; null without events.
+        - `precision_pct` (float): 0-100; null without events.
+        - `f1_pct` (float): 0-100; null without events.
+        - `lead_time_min_days` (float): Null without detected events.
+        - `lead_time_p10_days` (float)
+        - `lead_time_median_days` (float)
+        - `lead_time_p90_days` (float)
+        - `lead_time_max_days` (float)
+        - `events_detectable` (int): Events that could be detected (the recall denominator).
+        - `events_excluded` (int): Events left out because they could not be detected (before the
+          data or its warm-up, after it ends, or on equipment without data).
+        - `max_lead_days` (float): Longest warning time counted, in days.
+
+        Tables, read with `result.table(name)`:
+
+        - `parameters`: One row per feature: its EWMA settings and the changes they produce.
+        - `changes`: One row per change (both directions), ordered by feature, equipment and start
+          time.
+        - `series`: Signal, smoothed trend and confidence per feature and equipment (thinned for
+          display).
+        - `events`: The linked events (no rows without events).
+        - `events_evaluated`: Each linked event with its outcome, per feature (no rows without
+          events).
+        - `performance_by_equipment`: Detection results per feature and equipment.
+
+        Charts, drawn with `result.plot(id)`:
+
+        - `ewma_series`: Change detection
+        - `confidence_series`: Confidence
+        - `parameters`: Feature summary
+        - `changes`: Changes
+
+        Outputs you can save as datasets with `save_derived=`:
+
+        - `change_scores`: The dataset plus, per processed feature, the EWMA mean, spread,
+          magnitude, smoothed score, confidence and run length. Feed it to generate_alerts or
+          cluster_change_types.
+
+        Args:
+            dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
+                earlier run: `result.derived_input(name)`.
+            config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
+                arguments below are applied on top.
+            ewma: One row of settings per feature to analyse. Default: chosen from the data.
+                Each item is a dict with:
+
+                - `feature` (str): The signal these settings apply to. Default: none. Required.
+                - `pre_n` (int): How many of the first readings set the normal level the rest is
+                  compared with. More readings give a steadier baseline but start detecting later.
+                  The suggestion covers about two weeks of readings. Allowed: from 3 up to 10000.
+                  Default: `14`.
+                - `forget_factor` (float): How quickly the normal level follows the signal, per
+                  reading. Small values (0.05) keep a long memory, so slow drifts show as changes;
+                  large values (0.5) adapt fast and flag only sudden shifts. Readings taken more
+                  often than daily need smaller values for the same memory: the tuning works them
+                  out from the sampling. Allowed: from 0.0001 up to 1. Default: `0.1`.
+                - `weight` (float): How much each new reading counts. Small values (0.1) smooth out
+                  noise and react only to sustained shifts; large values (0.8) react to short ones
+                  too. Allowed: from 0.01 up to 1. Default: `0.3`.
+                - `threshold` (float): How far the smoothed signal must move from normal before a
+                  change is flagged. Higher means fewer, clearer changes; lower catches smaller
+                  ones. Allowed: above 0. Default: `1.0`.
+                - `mag_limit` (float): Ignore shifts smaller than this, in the signal's own units
+                  (0 keeps every shift). Use it to drop changes too small to matter. Allowed: from
+                  0. Default: `0.0`.
+                - `direction` (Literal["both", "positive", "negative"] | None): Which changes of
+                  this signal count: positive, negative or both. Leave empty to use the change
+                  direction chosen for the whole run. One of `"both"`, `"positive"`, `"negative"`.
+                  Default: chosen from the data.
+            direction: Which changes count, for every feature: positive, negative or both. The
+                charts mark and, with events, score these; the changes table always lists both. One
+                of `"both"`, `"positive"`, `"negative"`. Default: `"both"`.
+            min_days_to_event: A change counts as detecting an event that happens on or after its
+                start and at most this many days after its end. Allowed: from 0 days. Default:
+                `10.0`. Advanced.
+            max_lead_days: Only changes that start at most this many days before an event count as
+                warning of it, so long changes that merely overlap an event are not counted as
+                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_gap_days: When the readings of an equipment stop for longer than this many
+                days, start learning its normal level again from the readings after the gap.
+                Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_events: Start learning the normal level again after every linked event of
+                the equipment, for example after a repair or a part change. Default: `False`.
+                Advanced.
+            events: Events for this run: left out uses the linked events dataset; `None` runs
+                without events.
+            inputs: Extra datasets by name, for the inputs listed under Data needed.
+            seed: Random seed; the same data, settings and seed give the same result.
+            name: A label for the run.
+            save_derived: Outputs to save as datasets when the run succeeds (`"all"` for every
+                one).
+            wait: `True` waits for the result; `False` returns the queued `Run` at once.
+            timeout: Seconds to wait (`None` waits as long as it takes).
+            progress: `None` shows a progress line, `False` is silent, or a callable `(fraction,
+                message)` receives every update.
+
+        Returns:
+            Result: the finished run's result (a `Run` when `wait=False`).
+
+        Raises:
+            ValidationError: a setting was rejected.
+            ConflictError: the dataset is not ready or not mapped.
+            RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
+        """
+        return self.run(
+            "detect",
+            dataset,
+            config,
+            events=events,
+            inputs=inputs,
+            seed=seed,
+            name=name,
+            save_derived=save_derived,
+            wait=wait,
+            timeout=timeout,
+            progress=progress,
+            **_given(
+                ewma=ewma,
+                direction=direction,
+                min_days_to_event=min_days_to_event,
+                max_lead_days=max_lead_days,
+                reset_after_gap_days=reset_after_gap_days,
+                reset_after_events=reset_after_events,
+            ),
+        )
+
+    def generate_alerts(
+        self,
+        dataset: DatasetRef | DerivedInput,
+        config: dict[str, Any] | Suggestion | None = None,
+        *,
+        features: list[str] | Unset | None = UNSET,
+        ewma: list[dict[str, Any]] | Unset | None = UNSET,
+        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
+        objective: Literal["auto", "alert_count", "recall", "precision", "f1"] | Unset = UNSET,
+        min_alerts: int | Unset = UNSET,
+        max_alerts: int | Unset = UNSET,
+        prediction_threshold: float | Unset | None = UNSET,
+        counter_threshold: int | Unset | None = UNSET,
+        min_days_to_event: float | Unset = UNSET,
+        max_lead_days: float | Unset | None = UNSET,
+        reset_after_gap_days: float | Unset | None = UNSET,
+        reset_after_events: bool | Unset = UNSET,
+        evaluation_window: int | Unset = UNSET,
+        n_trials: int | Unset = UNSET,
+        events: Dataset | str | Unset | None = UNSET,
+        inputs: dict[str, DatasetRef] | None = None,
+        seed: int = 42,
+        name: str | None = None,
+        save_derived: list[str] | Literal["all"] | None = None,
+        wait: bool = True,
+        timeout: float | None = None,
+        progress: ProgressArg = None,
+    ) -> Result | Run:
+        """Generate alerts.
+
+        Combines the confidence scores of the chosen features into one score, raises an alert where
+        it stays above a threshold, and scores the alerts against events.
+
+        **When to use.** After `tune` or `detect`, on their `change_scores` dataset (or on raw data
+        with EWMA settings). The alert threshold and the number of consecutive rows required are
+        tuned unless you fix them.
+
+        **Reading the output.** `alerts` has one row per alert; with events each is a true positive
+        (an event follows within the allowed days) or a false positive. `recall_pct`,
+        `precision_pct` and `f1_pct` are percentages (0-100). `tp` and `fn` count events, `fp`
+        counts alerts, so `tp + fp` is not the number of alerts. Lead times are days from an
+        alert's start to the event; an alert that starts more than `max_lead_days` before an event
+        does not count as warning of it. Events that could not be detected (before the data or its
+        warm-up, after it ends) are listed as excluded and left out of recall.
+        `score_contributions` shows which feature drives each alert, `performance_by_equipment` the
+        results and false alarms per month of each equipment. When the thresholds were searched,
+        the `holdout_*` scores (each event hidden in turn) are the fairer estimate of how they will
+        do on new events.
+
+        Typical run time: tens_of_seconds.
+
+        Data needed:
+
+        - At least 30 rows.
+        - Events are optional: the linked events dataset is used when there is one.
+        - Runs on a change_scores dataset, or on raw features when `ewma` is given.
 
         What the result holds:
 
         `result.summary` holds:
 
         - `features` (list)
-        - `rows` (int): Rows in the dataset.
-        - `rows_drawn` (int): Rows shown in each scatter plot.
-        - `strongest_pair` (string): The two most strongly correlated features.
-        - `strongest_correlation` (float): -1 to 1.
-        - `scope` (string): within_equipment | fleet.
-        - `sparse_pairs` (int): Pairs left out for too few shared rows.
+        - `direction` (string)
+        - `objective` (string): The metric maximised (resolved).
+        - `events_used` (bool)
+        - `prediction_threshold` (float): Alert threshold used.
+        - `counter_threshold` (int): Consecutive rows required.
+        - `alerts_total` (int)
+        - `tp` (int): Events detected (null without events).
+        - `fn` (int): Events missed (null without events).
+        - `fp` (int): Detections without an event after them (null without events).
+        - `recall_pct` (float): 0-100; null without events.
+        - `precision_pct` (float): 0-100; null without events.
+        - `f1_pct` (float): 0-100; null without events.
+        - `lead_time_min_days` (float): Null without detected events.
+        - `lead_time_p10_days` (float)
+        - `lead_time_median_days` (float)
+        - `lead_time_p90_days` (float)
+        - `lead_time_max_days` (float)
+        - `events_detectable` (int): Events that could be detected (the recall denominator).
+        - `events_excluded` (int): Events left out because they could not be detected (before the
+          data or its warm-up, after it ends, or on equipment without data).
+        - `max_lead_days` (float): Longest warning time counted, in days.
+        - `best_score` (float): Objective value of the settings used.
+        - `holdout_recall_pct` (float): Share of events found by settings tuned without them (leave
+          one event out); null with fewer than two events.
+        - `holdout_precision_pct` (float): Precision of the held-out settings.
+        - `holdout_f1_pct` (float): F1 of the held-out settings.
+        - `holdout_parameter_changes` (int): Folds whose chosen settings differ from the ones tuned
+          on every event; many means the choice is unstable.
+        - `holdout_folds` (int): Number of held-out events checked.
 
         Tables, read with `result.table(name)`:
 
-        - `pair_correlations`: Correlation of every ordered pair of the selected features, the
-          diagonal included.
-        - `pair_points`: The rows drawn in the scatter plots, in dataset order; one float column
-          per selected feature follows the fixed columns.
-        - `histograms`: Equal-width histogram of each selected feature over all rows.
-        - `feature_ranges`: Range of each selected feature over all rows.
-        - `sparse_pairs`: Feature pairs with fewer shared rows than the minimum; their correlation
-          is left out.
+        - `alerts`: One row per alert, ordered by equipment and start time.
+        - `events_evaluated`: The events with their outcome (no rows without events).
+        - `detections`: Events with their outcome plus the alerts that matched no event, in time
+          order.
+        - `confusion`: Counts of detected events, missed events and alerts without an event.
+        - `score_series`: The combined score per equipment over time (thinned for display).
+        - `score_contributions`: Each feature's term in the score, from 10 rows before to 5 rows
+          after every alert.
+        - `confidence_by_equipment`: Signed confidence statistics per equipment and feature
+          (negative values are negative changes).
+        - `trials`: Every threshold combination tried (no rows when nothing was tuned).
+        - `performance_by_equipment`: Alert results per equipment.
+        - `holdout_folds`: Leave-one-event-out check: for each event, the thresholds the search
+          picks when that event is hidden, and whether they still detect it (no rows with fewer
+          than two events).
 
         Charts, drawn with `result.plot(id)`:
 
-        - `pair_grid`: Pairwise relationships
-        - `pair_correlations`: Correlation of the selected features
-        - `histograms`: Distribution of each feature
+        - `alerts_timeline`: Alerts over time
+        - `confidence_by_equipment`: Confidence by equipment
+        - `alert_contributions`: What drives each alert
+        - `confusion`: Alerts against events
+        - `detections`: Detections
+        - `alerts`: Alerts
 
         Args:
             dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
                 earlier run: `result.derived_input(name)`.
             config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
                 arguments below are applied on top.
-            features: Signals to plot against each other (2 to 8). Default: chosen from the data.
-            max_points: Rows drawn in each scatter plot: an evenly spaced sample over the dataset
-                order. Allowed: from 100 up to 20000. Default: `2000`.
-            histogram_bins: Number of bins of each feature's histogram. Allowed: from 5 up to 100.
-                Default: `10`.
-            method: How the correlation between two features is measured. One of `"pearson"`,
-                `"spearman"` (Spearman (rank)), `"kendall"` (Kendall (rank)). Default: `"pearson"`.
+            features: Signals whose confidence scores are combined into the alert score. Default:
+                chosen from the data.
+            ewma: Compute the confidence scores from the raw signals with these settings instead of
+                reading them from the dataset. Default: chosen from the data.
+                Each item is a dict with:
+
+                - `feature` (str): The signal these settings apply to. Default: none. Required.
+                - `pre_n` (int): How many of the first readings set the normal level the rest is
+                  compared with. More readings give a steadier baseline but start detecting later.
+                  The suggestion covers about two weeks of readings. Allowed: from 3 up to 10000.
+                  Default: `14`.
+                - `forget_factor` (float): How quickly the normal level follows the signal, per
+                  reading. Small values (0.05) keep a long memory, so slow drifts show as changes;
+                  large values (0.5) adapt fast and flag only sudden shifts. Readings taken more
+                  often than daily need smaller values for the same memory: the tuning works them
+                  out from the sampling. Allowed: from 0.0001 up to 1. Default: `0.1`.
+                - `weight` (float): How much each new reading counts. Small values (0.1) smooth out
+                  noise and react only to sustained shifts; large values (0.8) react to short ones
+                  too. Allowed: from 0.01 up to 1. Default: `0.3`.
+                - `threshold` (float): How far the smoothed signal must move from normal before a
+                  change is flagged. Higher means fewer, clearer changes; lower catches smaller
+                  ones. Allowed: above 0. Default: `1.0`.
+                - `mag_limit` (float): Ignore shifts smaller than this, in the signal's own units
+                  (0 keeps every shift). Use it to drop changes too small to matter. Allowed: from
+                  0. Default: `0.0`.
+                - `direction` (Literal["both", "positive", "negative"] | None): Which changes of
+                  this signal count: positive, negative or both. Leave empty to use the change
+                  direction chosen for the whole run. One of `"both"`, `"positive"`, `"negative"`.
+                  Default: chosen from the data.
+            direction: Alert on positive changes, negative changes or both. A direction set for a
+                signal in the EWMA settings takes precedence for that signal. One of `"both"`,
+                `"positive"`, `"negative"`. Default: `"both"`.
+            objective: What the threshold search maximises. Recall, precision and F1 score the
+                alerts against the linked events; alert count looks for the most alerts inside the
+                range. One of `"auto"` (Automatic), `"alert_count"`, `"recall"`, `"precision"`,
+                `"f1"` (F1 score). Default: `"auto"`.
+            min_alerts: Fewest alerts accepted, counted over all equipment; bounds every objective.
+                Allowed: from 0. Default: `5`.
+            max_alerts: Most alerts accepted, counted over all equipment; bounds every objective.
+                Allowed: from 1. Default: `20`.
+            prediction_threshold: The combined score must reach this value to raise an alert.
+                Allowed: above 0. Default: chosen from the data.
+            counter_threshold: Number of consecutive rows at or above the threshold before an alert
+                starts. Allowed: from 1 up to 20. Default: chosen from the data.
+            min_days_to_event: An alert counts as detecting an event that happens on or after its
+                start and at most this many days after its end. Allowed: from 0 days. Default:
+                `10.0`. Advanced.
+            max_lead_days: Only alerts that start at most this many days before an event count as
+                warning of it, so long alerts that merely overlap an event are not counted as
+                detections. Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_gap_days: When the readings of an equipment stop for longer than this many
+                days, start learning its normal level again from the readings after the gap.
+                Allowed: above 0 days. Default: chosen from the data. Advanced.
+            reset_after_events: Start learning the normal level again after every linked event of
+                the equipment, for example after a repair or a part change. Default: `False`.
                 Advanced.
-            scope: Within each equipment: each feature is first centred on its equipment's median,
-                so the correlation shows how features move together inside an equipment. Whole
-                fleet: the raw values of every equipment are pooled, so a difference in level
-                between equipment can look like a correlation. One of `"within_equipment"` (Within
-                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
-            min_periods: A pair of features is only correlated when both have a value on at least
-                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
-                3 up to 100000. Default: `30`. Advanced.
+            evaluation_window: Alerts closer together than this many rows are merged into one.
+                Allowed: from 1 up to 1000 rows. Default: `1`. Advanced.
+            n_trials: Number of threshold combinations tried. Allowed: from 5 up to 500. Default:
+                `50`. Advanced.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -2893,7 +2876,7 @@ class FeatureIntelligence(ModuleNamespace):
             RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
         """
         return self.run(
-            "pairwise_relationships",
+            "generate_alerts",
             dataset,
             config,
             events=events,
@@ -2906,24 +2889,34 @@ class FeatureIntelligence(ModuleNamespace):
             progress=progress,
             **_given(
                 features=features,
-                max_points=max_points,
-                histogram_bins=histogram_bins,
-                method=method,
-                scope=scope,
-                min_periods=min_periods,
+                ewma=ewma,
+                direction=direction,
+                objective=objective,
+                min_alerts=min_alerts,
+                max_alerts=max_alerts,
+                prediction_threshold=prediction_threshold,
+                counter_threshold=counter_threshold,
+                min_days_to_event=min_days_to_event,
+                max_lead_days=max_lead_days,
+                reset_after_gap_days=reset_after_gap_days,
+                reset_after_events=reset_after_events,
+                evaluation_window=evaluation_window,
+                n_trials=n_trials,
             ),
         )
 
-    def select_features(
+    def cluster_change_types(
         self,
         dataset: DatasetRef | DerivedInput,
         config: dict[str, Any] | Suggestion | None = None,
         *,
-        features: list[str] | Unset | None = UNSET,
-        similarity_threshold: float | Unset = UNSET,
-        scope: Literal["within_equipment", "fleet"] | Unset = UNSET,
-        min_periods: int | Unset = UNSET,
-        context_columns: list[str] | Unset | None = UNSET,
+        feature: str | Unset | None = UNSET,
+        ewma: dict[str, Any] | Unset | None = UNSET,
+        direction: Literal["both", "positive", "negative"] | Unset = UNSET,
+        n_clusters: int | Unset | None = UNSET,
+        window_before: int | Unset = UNSET,
+        window_after: int | Unset = UNSET,
+        tags: dict[str, Any] | Unset = UNSET,
         events: Dataset | str | Unset | None = UNSET,
         inputs: dict[str, DatasetRef] | None = None,
         seed: int = 42,
@@ -2933,64 +2926,73 @@ class FeatureIntelligence(ModuleNamespace):
         timeout: float | None = None,
         progress: ProgressArg = None,
     ) -> Result | Run:
-        """Build reduced dataset.
+        """Cluster change types.
 
-        Keeps the chosen features (by default one per group plus every ungrouped feature) and
-        returns the reduced dataset.
+        Groups the detected changes of one feature by the shape of the signal around them and lets
+        you name the groups.
 
-        Use it when you have decided which features to keep. Leave the features empty to take the
-        recommendation of `group_features` at the given similarity level. The table says for every
-        feature whether it is kept and, if not, which kept feature makes it redundant. Save the
-        derived dataset `selected_features` to run other modules on the reduced data.
+        **When to use.** After `tune` or `detect`, to see whether the changes of a feature fall
+        into a few recurring shapes (steps, ramps). It needs at least four changes to choose the
+        number of clusters itself.
 
-        Typical run time: seconds.
+        **Reading the output.** `cluster_shapes` draws every change with the centre of its cluster;
+        a silhouette near 1 means a change fits its cluster well, near 0 or below that it does not.
+        Clustering is repeatable, so run again with `tags` (cluster number to change type) to label
+        the same clusters.
+
+        Typical run time: tens_of_seconds.
 
         Data needed:
 
-        - At least 3 rows.
-        - Any timeseries dataset with at least 2 numeric features.
+        - At least 30 rows.
+        - Runs on a change_scores dataset, or on a raw feature when `ewma` is given.
 
         What the result holds:
 
         `result.summary` holds:
 
-        - `features_selected` (list)
-        - `features_dropped` (list)
-        - `context_columns` (list)
-        - `rows` (int)
-        - `columns` (int): Columns of the reduced dataset.
+        - `feature` (string)
+        - `n_changes` (int): Changes clustered.
+        - `n_clusters` (int)
+        - `n_clusters_automatic` (bool): Whether the number was chosen for you.
+        - `silhouette_avg` (float): Mean silhouette, -1 to 1.
+        - `tagged_clusters` (int)
 
         Tables, read with `result.table(name)`:
 
-        - `selection`: One row per candidate feature, in dataset order.
+        - `change_clusters`: One row per clustered change: positive changes first, then negative,
+          each by equipment and start time.
+        - `cluster_members`: The normalised shape of every change, one row per sample.
+        - `cluster_centres`: The centre shape of every cluster.
+        - `silhouette_by_k`: Mean silhouette for each number of clusters tried.
+        - `cluster_summary`: One row per cluster.
 
         Charts, drawn with `result.plot(id)`:
 
-        - `selection`: Feature selection
-
-        Outputs you can save as datasets with `save_derived=`:
-
-        - `selected_features`: All rows of the dataset, reduced to the selected features and
-          context columns.
+        - `cluster_shapes`: Change shapes by cluster
+        - `silhouette_by_k`: Silhouette by number of clusters
+        - `silhouette_samples`: Silhouette of each change
+        - `cluster_summary`: Clusters
 
         Args:
             dataset: The dataset to analyse (a `Dataset` or its id), or an unsaved output of an
                 earlier run: `result.derived_input(name)`.
             config: Settings as a dict, or a `Suggestion` from `suggest_config`; the keyword
                 arguments below are applied on top.
-            features: Signals kept in the reduced dataset. Default: chosen from the data.
-            similarity_threshold: Similarity level of the grouping that recommends features and
-                explains the selection. Allowed: from 0 up to 1. Default: `0.75`.
-            scope: Within each equipment: each feature is first centred on its equipment's median,
-                so the correlation shows how features move together inside an equipment. Whole
-                fleet: the raw values of every equipment are pooled, so a difference in level
-                between equipment can look like a correlation. One of `"within_equipment"` (Within
-                each equipment), `"fleet"` (Whole fleet pooled). Default: `"within_equipment"`.
-            min_periods: A pair of features is only correlated when both have a value on at least
-                this many rows; pairs with fewer are listed and treated as unrelated. Allowed: from
-                3 up to 100000. Default: `30`. Advanced.
-            context_columns: Other columns copied to the reduced dataset for reference. Default:
-                chosen from the data.
+            feature: The signal whose changes are clustered by shape. Default: chosen from the
+                data.
+            ewma: Compute the confidence scores from the raw signal with these settings instead of
+                reading them from the dataset. Default: chosen from the data.
+            direction: Which changes to cluster. One of `"both"`, `"positive"`, `"negative"`.
+                Default: `"both"`.
+            n_clusters: How many shapes to look for. Allowed: from 2 up to 9. Default: chosen from
+                the data.
+            window_before: Rows of the signal taken before the start of each change. Allowed: from
+                0 up to 500 rows. Default: `20`. Advanced.
+            window_after: Rows of the signal taken after the end of each change. Allowed: from 0 up
+                to 500 rows. Default: `20`. Advanced.
+            tags: Name the clusters: cluster number to one of step_down, step_up, stable,
+                sustained_step_up, sustained_step_down, ramp_down, ramp_up. Default: empty.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -3012,7 +3014,7 @@ class FeatureIntelligence(ModuleNamespace):
             RunFailed: the run failed (`RunCancelled`, `RunTimeout` when cancelled or out of time).
         """
         return self.run(
-            "select_features",
+            "cluster_change_types",
             dataset,
             config,
             events=events,
@@ -3024,11 +3026,13 @@ class FeatureIntelligence(ModuleNamespace):
             timeout=timeout,
             progress=progress,
             **_given(
-                features=features,
-                similarity_threshold=similarity_threshold,
-                scope=scope,
-                min_periods=min_periods,
-                context_columns=context_columns,
+                feature=feature,
+                ewma=ewma,
+                direction=direction,
+                n_clusters=n_clusters,
+                window_before=window_before,
+                window_after=window_after,
+                tags=tags,
             ),
         )
 
@@ -3156,8 +3160,9 @@ class Trendability(ModuleNamespace):
                 of the same equipment, so the run-ups to different events do not overlap. Default:
                 `True`. Advanced.
             resample: Automatic: average the data to the cycle unit unless it is already sampled at
-                it. Never: use the rows as they are. One of `"auto"` (Automatic), `"never"`.
-                Default: `"auto"`. Advanced.
+                it, counting the cycles back from each event so the last one ends at the event and
+                no average mixes readings from before and after it. Never: use the rows as they
+                are. One of `"auto"` (Automatic), `"never"`. Default: `"auto"`. Advanced.
             events: Events for this run: left out uses the linked events dataset; `None` runs
                 without events.
             inputs: Extra datasets by name, for the inputs listed under Data needed.
@@ -3797,6 +3802,7 @@ class PrognosticsRul(ModuleNamespace):
         threshold: float | Unset | None = UNSET,
         data_window_days: int | Unset = UNSET,
         future_days: int | Unset = UNSET,
+        start_after_reset: bool | Unset = UNSET,
         apply_smoothing: bool | Unset = UNSET,
         smoothing_window: int | Unset = UNSET,
         max_forecast_days: int | Unset = UNSET,
@@ -3915,6 +3921,10 @@ class PrognosticsRul(ModuleNamespace):
                 whether the threshold is reached inside this period. The readings of the data
                 window must span at least half of it. Allowed: from 1 up to 365 days. Default:
                 `14`.
+            start_after_reset: Fit only the readings after the signal's last reset: a sharp return
+                to its starting level, such as a part replaced or a repair. A trend fitted across a
+                reset mixes the worn part with the new one. The data window still limits how far
+                back the fit reaches. Default: `True`. Advanced.
             apply_smoothing: Smooth the signal before fitting: a rolling straight-line fit, which
                 follows the latest readings at the end of the series instead of lagging behind
                 them. Default: `False`.
@@ -3975,6 +3985,7 @@ class PrognosticsRul(ModuleNamespace):
                 threshold=threshold,
                 data_window_days=data_window_days,
                 future_days=future_days,
+                start_after_reset=start_after_reset,
                 apply_smoothing=apply_smoothing,
                 smoothing_window=smoothing_window,
                 max_forecast_days=max_forecast_days,
@@ -3996,6 +4007,7 @@ class PrognosticsRul(ModuleNamespace):
         threshold: float | Unset | None = UNSET,
         data_window_days: int | Unset = UNSET,
         future_days: int | Unset = UNSET,
+        start_after_reset: bool | Unset = UNSET,
         apply_smoothing: bool | Unset = UNSET,
         smoothing_window: int | Unset = UNSET,
         max_forecast_days: int | Unset = UNSET,
@@ -4115,6 +4127,10 @@ class PrognosticsRul(ModuleNamespace):
                 whether the threshold is reached inside this period. The readings of the data
                 window must span at least half of it. Allowed: from 1 up to 365 days. Default:
                 `14`.
+            start_after_reset: Fit only the readings after the signal's last reset: a sharp return
+                to its starting level, such as a part replaced or a repair. A trend fitted across a
+                reset mixes the worn part with the new one. The data window still limits how far
+                back the fit reaches. Default: `True`. Advanced.
             apply_smoothing: Smooth the signal before fitting: a rolling straight-line fit, which
                 follows the latest readings at the end of the series instead of lagging behind
                 them. Default: `False`.
@@ -4178,6 +4194,7 @@ class PrognosticsRul(ModuleNamespace):
                 threshold=threshold,
                 data_window_days=data_window_days,
                 future_days=future_days,
+                start_after_reset=start_after_reset,
                 apply_smoothing=apply_smoothing,
                 smoothing_window=smoothing_window,
                 max_forecast_days=max_forecast_days,
@@ -4644,10 +4661,10 @@ class PrognosticsRct(ModuleNamespace):
 #: Module id to its class; `Session.namespace` uses it.
 MODULE_CLASSES: dict[str, type[ModuleNamespace]] = {
     "data_understanding": DataUnderstanding,
-    "change_detection": ChangeDetection,
+    "feature_intelligence": FeatureIntelligence,
     "state_mapping": StateMapping,
     "explainability": Explainability,
-    "feature_intelligence": FeatureIntelligence,
+    "change_detection": ChangeDetection,
     "trendability": Trendability,
     "pattern_search": PatternSearch,
     "prognostics.rul": PrognosticsRul,

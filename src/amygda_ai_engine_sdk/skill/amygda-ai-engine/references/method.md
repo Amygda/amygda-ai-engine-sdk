@@ -175,8 +175,9 @@ changed from the suggestion (and flags changes without a reason), summary, warni
   `aie_log.source()` (upload, sample, or a database load), links events, then runs every
   recorded step with its final config and seed, chaining saved derived datasets. Record a
   discarded trial with `in_rerun=False` to leave it out; when a later run replaces one already
-  recorded (a first tuning pass, a run with the wrong signals), call `aie_log.exclude(run_id)`. `result.reproduce()` scripts name the
-  session and dataset ids, so they stop working once the session is gone; `rerun.py` does not.
+  recorded (a first tuning pass, a run with the wrong signals), call `aie_log.exclude(run_id)`. `result.reproduce()` scripts re-attach
+  to the session while it is open; once it is gone they rebuild one step in a new session but
+  need the uploaded files filled into their `SOURCES`. `rerun.py` rebuilds everything on its own.
   Before the session is deleted, run `rerun.py` once, confirm it gives the same numbers, and
   give the user its path.
 

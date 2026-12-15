@@ -31,8 +31,8 @@ give the same numbers, and every number you report can be re-run by someone else
    data, so ask first. End it with `session.delete()`: sessions in this skill are created with
    `keep=True`, and `close()` leaves a kept session (and its data) on the server until its TTL.
    Before deleting, run `aie-work/rerun.py` once and check it gives the same numbers (see
-   `references/method.md` §7): `result.reproduce()` scripts point at the session and stop
-   working once it is gone; `rerun.py` rebuilds everything in a new session.
+   `references/method.md` §7): after that, `result.reproduce()` scripts need the uploaded files
+   in their `SOURCES`; `rerun.py` rebuilds everything in a new session.
 6. **Do not box the user in.** These workflows are starting points. If the user wants another
    operation, order or setting, do it; the server's `describe()` is the authority on what exists.
 

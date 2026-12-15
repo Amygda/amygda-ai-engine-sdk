@@ -1,8 +1,8 @@
 {
  "_note": "Snapshot of GET /v1/modules for offline reference and the skill's lint test. The connected server is authoritative: check client.describe(module, operation).",
  "generated_from": {
-  "api_version": "1.0.0",
-  "core_version": "2.0.0a1"
+  "api_version": "1.1.0",
+  "core_version": "2.2.0"
  },
  "modules": {
   "data_understanding": {
@@ -326,501 +326,205 @@
     }
    }
   },
-  "change_detection": {
-   "title": "Change Detection",
-   "lifecycle_stage": "detect",
-   "description": "Finds when a signal starts behaving differently, per equipment, and checks whether those changes line up with known events.",
+  "feature_intelligence": {
+   "title": "Feature Intelligence",
+   "lifecycle_stage": "features",
+   "description": "Finds sensors that carry the same information and helps you keep one of each group.",
    "operations": {
-    "tune": {
-     "title": "Tune detection",
-     "description": "Searches the EWMA settings of each chosen feature, against the linked events or towards a wanted number of changes, and applies the best ones.",
-     "typical_runtime": "minutes",
-     "stability": "stable",
-     "events": "optional",
-     "requires_role": null,
-     "requires_columns": [],
-     "extra_inputs": [],
-     "min_rows": 30,
-     "config": {
-      "features": null,
-      "min_days_to_event": 10.0,
-      "min_positive_changes": 1,
-      "n_trials": 120,
-      "objective": "auto",
-      "reset_after_gap_days": null,
-      "direction": "both",
-      "max_lead_days": null,
-      "max_positive_changes": 5,
-      "pre_n": 14,
-      "min_negative_changes": 1,
-      "reset_after_events": false,
-      "max_negative_changes": 5,
-      "min_changes": 0
-     },
-     "summary": [
-      "features_tuned",
-      "features",
-      "objective",
-      "direction",
-      "events_used",
-      "n_trials",
-      "total_changes",
-      "positive_changes",
-      "negative_changes",
-      "best_score",
-      "equipment_count",
-      "tp",
-      "fn",
-      "fp",
-      "recall_pct",
-      "precision_pct",
-      "f1_pct",
-      "lead_time_min_days",
-      "lead_time_p10_days",
-      "lead_time_median_days",
-      "lead_time_p90_days",
-      "lead_time_max_days",
-      "events_detectable",
-      "events_excluded",
-      "max_lead_days",
-      "holdout_recall_pct",
-      "holdout_precision_pct",
-      "holdout_f1_pct",
-      "holdout_parameter_changes",
-      "holdout_folds"
-     ],
-     "tables": {
-      "parameters": [
-       "feature",
-       "pre_n",
-       "forget_factor",
-       "weight",
-       "threshold",
-       "mag_limit",
-       "direction",
-       "tuning_method",
-       "best_score",
-       "positive_changes",
-       "negative_changes"
-      ],
-      "changes": [
-       "change_id",
-       "feature",
-       "equipment_id",
-       "direction",
-       "start_time",
-       "end_time",
-       "n_points",
-       "peak_confidence",
-       "status",
-       "lead_time_days",
-       "matched_event_id"
-      ],
-      "series": [
-       "feature",
-       "equipment_id",
-       "timestamp",
-       "value",
-       "ewma_mean",
-       "confidence"
-      ],
-      "events": [
-       "equipment_id",
-       "timestamp",
-       "event_type",
-       "event_id"
-      ],
-      "events_evaluated": [
-       "feature",
-       "event_id",
-       "equipment_id",
-       "timestamp",
-       "event_type",
-       "status",
-       "lead_time_days",
-       "matched_change_id",
-       "excluded_reason"
-      ],
-      "performance_by_equipment": [
-       "feature",
-       "equipment_id",
-       "months",
-       "changes",
-       "events",
-       "events_excluded",
-       "tp",
-       "fn",
-       "fp",
-       "recall_pct",
-       "false_alarms_per_month"
-      ],
-      "holdout_folds": [
-       "feature",
-       "event_id",
-       "trial",
-       "forget_factor",
-       "weight",
-       "detected",
-       "lead_time_days",
-       "false_positives",
-       "parameters_changed"
-      ],
-      "trials": [
-       "feature",
-       "trial",
-       "forget_factor",
-       "weight",
-       "score"
-      ]
-     },
-     "charts": [
-      "ewma_series",
-      "confidence_series",
-      "parameters",
-      "changes",
-      "tuning_history"
-     ],
-     "derived": [
-      "change_scores"
-     ]
-    },
-    "detect": {
-     "title": "Detect changes",
-     "description": "Applies given EWMA settings to each feature and lists the changes; no search.",
+    "group_features": {
+     "title": "Group related features",
+     "description": "Finds groups of features that carry the same information and recommends one feature to keep from each group.",
      "typical_runtime": "seconds",
-     "stability": "stable",
-     "events": "optional",
-     "requires_role": null,
-     "requires_columns": [],
-     "extra_inputs": [],
-     "min_rows": 30,
-     "config": {
-      "ewma": null,
-      "min_days_to_event": 10.0,
-      "reset_after_gap_days": null,
-      "direction": "both",
-      "max_lead_days": null,
-      "reset_after_events": false
-     },
-     "summary": [
-      "features",
-      "direction",
-      "total_changes",
-      "positive_changes",
-      "negative_changes",
-      "equipment_count",
-      "events_used",
-      "tp",
-      "fn",
-      "fp",
-      "recall_pct",
-      "precision_pct",
-      "f1_pct",
-      "lead_time_min_days",
-      "lead_time_p10_days",
-      "lead_time_median_days",
-      "lead_time_p90_days",
-      "lead_time_max_days",
-      "events_detectable",
-      "events_excluded",
-      "max_lead_days"
-     ],
-     "tables": {
-      "parameters": [
-       "feature",
-       "pre_n",
-       "forget_factor",
-       "weight",
-       "threshold",
-       "mag_limit",
-       "direction",
-       "tuning_method",
-       "best_score",
-       "positive_changes",
-       "negative_changes"
-      ],
-      "changes": [
-       "change_id",
-       "feature",
-       "equipment_id",
-       "direction",
-       "start_time",
-       "end_time",
-       "n_points",
-       "peak_confidence",
-       "status",
-       "lead_time_days",
-       "matched_event_id"
-      ],
-      "series": [
-       "feature",
-       "equipment_id",
-       "timestamp",
-       "value",
-       "ewma_mean",
-       "confidence"
-      ],
-      "events": [
-       "equipment_id",
-       "timestamp",
-       "event_type",
-       "event_id"
-      ],
-      "events_evaluated": [
-       "feature",
-       "event_id",
-       "equipment_id",
-       "timestamp",
-       "event_type",
-       "status",
-       "lead_time_days",
-       "matched_change_id",
-       "excluded_reason"
-      ],
-      "performance_by_equipment": [
-       "feature",
-       "equipment_id",
-       "months",
-       "changes",
-       "events",
-       "events_excluded",
-       "tp",
-       "fn",
-       "fp",
-       "recall_pct",
-       "false_alarms_per_month"
-      ]
-     },
-     "charts": [
-      "ewma_series",
-      "confidence_series",
-      "parameters",
-      "changes"
-     ],
-     "derived": [
-      "change_scores"
-     ]
-    },
-    "generate_alerts": {
-     "title": "Generate alerts",
-     "description": "Combines the confidence scores of the chosen features into one score, raises an alert where it stays above a threshold, and scores the alerts against events.",
-     "typical_runtime": "tens_of_seconds",
-     "stability": "stable",
-     "events": "optional",
-     "requires_role": null,
-     "requires_columns": [],
-     "extra_inputs": [],
-     "min_rows": 30,
-     "config": {
-      "features": null,
-      "max_lead_days": null,
-      "min_days_to_event": 10.0,
-      "objective": "auto",
-      "reset_after_gap_days": null,
-      "evaluation_window": 1,
-      "ewma": null,
-      "min_alerts": 5,
-      "reset_after_events": false,
-      "direction": "both",
-      "max_alerts": 20,
-      "n_trials": 50,
-      "prediction_threshold": null,
-      "counter_threshold": null
-     },
-     "summary": [
-      "features",
-      "direction",
-      "objective",
-      "events_used",
-      "prediction_threshold",
-      "counter_threshold",
-      "alerts_total",
-      "tp",
-      "fn",
-      "fp",
-      "recall_pct",
-      "precision_pct",
-      "f1_pct",
-      "lead_time_min_days",
-      "lead_time_p10_days",
-      "lead_time_median_days",
-      "lead_time_p90_days",
-      "lead_time_max_days",
-      "events_detectable",
-      "events_excluded",
-      "max_lead_days",
-      "best_score",
-      "holdout_recall_pct",
-      "holdout_precision_pct",
-      "holdout_f1_pct",
-      "holdout_parameter_changes",
-      "holdout_folds"
-     ],
-     "tables": {
-      "alerts": [
-       "alert_id",
-       "equipment_id",
-       "start_time",
-       "end_time",
-       "n_points",
-       "peak_score",
-       "dominant_direction",
-       "status",
-       "lead_time_days",
-       "matched_event_id"
-      ],
-      "events_evaluated": [
-       "event_id",
-       "equipment_id",
-       "timestamp",
-       "event_type",
-       "status",
-       "lead_time_days",
-       "matched_alert_id",
-       "excluded_reason"
-      ],
-      "detections": [
-       "equipment_id",
-       "timestamp",
-       "logged",
-       "classification",
-       "lead_time_days"
-      ],
-      "confusion": [
-       "actual",
-       "predicted",
-       "count"
-      ],
-      "score_series": [
-       "equipment_id",
-       "timestamp",
-       "score",
-       "alert_id"
-      ],
-      "score_contributions": [
-       "equipment_id",
-       "timestamp",
-       "feature",
-       "contribution",
-       "value"
-      ],
-      "confidence_by_equipment": [
-       "equipment_id",
-       "feature",
-       "mean_confidence",
-       "max_confidence",
-       "min_confidence",
-       "sum_confidence",
-       "abs_mean_confidence"
-      ],
-      "trials": [
-       "trial",
-       "prediction_threshold",
-       "counter_threshold",
-       "score"
-      ],
-      "performance_by_equipment": [
-       "equipment_id",
-       "months",
-       "alerts",
-       "events",
-       "events_excluded",
-       "tp",
-       "fn",
-       "fp",
-       "recall_pct",
-       "false_alarms_per_month"
-      ],
-      "holdout_folds": [
-       "event_id",
-       "trial",
-       "prediction_threshold",
-       "counter_threshold",
-       "detected",
-       "lead_time_days",
-       "false_positives",
-       "parameters_changed"
-      ]
-     },
-     "charts": [
-      "alerts_timeline",
-      "confidence_by_equipment",
-      "alert_contributions",
-      "confusion",
-      "detections",
-      "alerts"
-     ],
-     "derived": []
-    },
-    "cluster_change_types": {
-     "title": "Cluster change types",
-     "description": "Groups the detected changes of one feature by the shape of the signal around them and lets you name the groups.",
-     "typical_runtime": "tens_of_seconds",
      "stability": "stable",
      "events": "unused",
      "requires_role": null,
      "requires_columns": [],
      "extra_inputs": [],
-     "min_rows": 30,
+     "min_rows": 3,
      "config": {
-      "feature": null,
-      "window_before": 20,
-      "ewma": null,
-      "window_after": 20,
-      "direction": "both",
-      "n_clusters": null,
-      "tags": {}
+      "features": null,
+      "method": "pearson",
+      "min_periods": 30,
+      "similarity_threshold": 0.75,
+      "scope": "within_equipment"
      },
      "summary": [
-      "feature",
-      "n_changes",
-      "n_clusters",
-      "n_clusters_automatic",
-      "silhouette_avg",
-      "tagged_clusters"
+      "features_analysed",
+      "features_excluded",
+      "incomplete_pairs",
+      "similarity_threshold",
+      "max_abs_correlation",
+      "groups",
+      "features_grouped",
+      "features_ungrouped",
+      "cutoff",
+      "recommended_features",
+      "recommended_count",
+      "scope",
+      "min_periods",
+      "sparse_pairs",
+      "loosely_linked_groups"
      ],
      "tables": {
-      "change_clusters": [
-       "change_id",
-       "equipment_id",
-       "direction",
-       "start_time",
-       "end_time",
-       "cluster",
-       "change_type",
-       "silhouette"
+      "feature_groups": [
+       "feature",
+       "group",
+       "grouped",
+       "similarity_score",
+       "recommended",
+       "group_size"
       ],
-      "cluster_members": [
-       "cluster",
-       "change_id",
-       "step",
-       "value_normalised"
+      "correlations": [
+       "feature_x",
+       "feature_y",
+       "correlation",
+       "abs_correlation"
       ],
-      "cluster_centres": [
-       "cluster",
-       "step",
-       "value_normalised"
+      "group_summary": [
+       "group",
+       "size",
+       "features",
+       "recommended_feature",
+       "mean_abs_correlation",
+       "min_abs_correlation",
+       "loosely_linked"
       ],
-      "silhouette_by_k": [
-       "n_clusters",
-       "silhouette_avg"
+      "dendrogram_segments": [
+       "link_id",
+       "point_order",
+       "position",
+       "distance",
+       "group"
       ],
-      "cluster_summary": [
-       "cluster",
-       "n_changes",
-       "positive_changes",
-       "negative_changes",
-       "mean_silhouette",
-       "change_type"
+      "dendrogram_leaves": [
+       "position",
+       "label",
+       "group"
+      ],
+      "sparse_pairs": [
+       "feature_x",
+       "feature_y",
+       "n"
+      ],
+      "group_points": [
+       "group",
+       "row_id",
+       "equipment_id"
       ]
      },
      "charts": [
-      "cluster_shapes",
-      "silhouette_by_k",
-      "silhouette_samples",
-      "cluster_summary"
+      "dendrogram",
+      "correlation_heatmap",
+      "group_pairs",
+      "feature_groups",
+      "group_summary"
      ],
      "derived": []
+    },
+    "pairwise_relationships": {
+     "title": "Pairwise relationships",
+     "description": "Scatter plots, correlations and histograms of a handful of features, to check how they relate.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "features": null,
+      "method": "pearson",
+      "max_points": 2000,
+      "min_periods": 30,
+      "histogram_bins": 10,
+      "scope": "within_equipment"
+     },
+     "summary": [
+      "features",
+      "rows",
+      "rows_drawn",
+      "strongest_pair",
+      "strongest_correlation",
+      "scope",
+      "sparse_pairs"
+     ],
+     "tables": {
+      "pair_correlations": [
+       "feature_x",
+       "feature_y",
+       "correlation",
+       "n"
+      ],
+      "pair_points": [
+       "row_id",
+       "equipment_id"
+      ],
+      "histograms": [
+       "feature",
+       "bin_left",
+       "bin_right",
+       "count"
+      ],
+      "feature_ranges": [
+       "feature",
+       "min",
+       "max",
+       "mean",
+       "std"
+      ],
+      "sparse_pairs": [
+       "feature_x",
+       "feature_y",
+       "n"
+      ]
+     },
+     "charts": [
+      "pair_grid",
+      "pair_correlations",
+      "histograms"
+     ],
+     "derived": []
+    },
+    "select_features": {
+     "title": "Build reduced dataset",
+     "description": "Keeps the chosen features (by default one per group plus every ungrouped feature) and returns the reduced dataset.",
+     "typical_runtime": "seconds",
+     "stability": "stable",
+     "events": "unused",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 3,
+     "config": {
+      "features": null,
+      "min_periods": 30,
+      "similarity_threshold": 0.75,
+      "scope": "within_equipment",
+      "context_columns": null
+     },
+     "summary": [
+      "features_selected",
+      "features_dropped",
+      "context_columns",
+      "rows",
+      "columns"
+     ],
+     "tables": {
+      "selection": [
+       "feature",
+       "selected",
+       "group",
+       "similarity_score",
+       "recommended",
+       "reason"
+      ]
+     },
+     "charts": [
+      "selection"
+     ],
+     "derived": [
+      "selected_features"
+     ]
     }
    }
   },
@@ -1527,205 +1231,501 @@
     }
    }
   },
-  "feature_intelligence": {
-   "title": "Feature Intelligence",
-   "lifecycle_stage": "features",
-   "description": "Finds sensors that carry the same information and helps you keep one of each group.",
+  "change_detection": {
+   "title": "Change Detection",
+   "lifecycle_stage": "detect",
+   "description": "Finds when a signal starts behaving differently, per equipment, and checks whether those changes line up with known events.",
    "operations": {
-    "group_features": {
-     "title": "Group related features",
-     "description": "Finds groups of features that carry the same information and recommends one feature to keep from each group.",
-     "typical_runtime": "seconds",
+    "tune": {
+     "title": "Tune detection",
+     "description": "Searches the EWMA settings of each chosen feature, against the linked events or towards a wanted number of changes, and applies the best ones.",
+     "typical_runtime": "minutes",
      "stability": "stable",
-     "events": "unused",
+     "events": "optional",
      "requires_role": null,
      "requires_columns": [],
      "extra_inputs": [],
-     "min_rows": 3,
+     "min_rows": 30,
      "config": {
       "features": null,
-      "method": "pearson",
-      "min_periods": 30,
-      "similarity_threshold": 0.75,
-      "scope": "within_equipment"
+      "min_days_to_event": 10.0,
+      "min_positive_changes": 1,
+      "n_trials": 120,
+      "objective": "auto",
+      "reset_after_gap_days": null,
+      "direction": "both",
+      "max_lead_days": null,
+      "max_positive_changes": 5,
+      "pre_n": 14,
+      "min_negative_changes": 1,
+      "reset_after_events": false,
+      "max_negative_changes": 5,
+      "min_changes": 0
      },
      "summary": [
-      "features_analysed",
-      "features_excluded",
-      "incomplete_pairs",
-      "similarity_threshold",
-      "max_abs_correlation",
-      "groups",
-      "features_grouped",
-      "features_ungrouped",
-      "cutoff",
-      "recommended_features",
-      "recommended_count",
-      "scope",
-      "min_periods",
-      "sparse_pairs",
-      "loosely_linked_groups"
+      "features_tuned",
+      "features",
+      "objective",
+      "direction",
+      "events_used",
+      "n_trials",
+      "total_changes",
+      "positive_changes",
+      "negative_changes",
+      "best_score",
+      "equipment_count",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days",
+      "holdout_recall_pct",
+      "holdout_precision_pct",
+      "holdout_f1_pct",
+      "holdout_parameter_changes",
+      "holdout_folds"
      ],
      "tables": {
-      "feature_groups": [
+      "parameters": [
        "feature",
-       "group",
-       "grouped",
-       "similarity_score",
-       "recommended",
-       "group_size"
+       "pre_n",
+       "forget_factor",
+       "weight",
+       "threshold",
+       "mag_limit",
+       "direction",
+       "tuning_method",
+       "best_score",
+       "positive_changes",
+       "negative_changes"
       ],
-      "correlations": [
-       "feature_x",
-       "feature_y",
-       "correlation",
-       "abs_correlation"
+      "changes": [
+       "change_id",
+       "feature",
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_confidence",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
       ],
-      "group_summary": [
-       "group",
-       "size",
-       "features",
-       "recommended_feature",
-       "mean_abs_correlation",
-       "min_abs_correlation",
-       "loosely_linked"
+      "series": [
+       "feature",
+       "equipment_id",
+       "timestamp",
+       "value",
+       "ewma_mean",
+       "confidence"
       ],
-      "dendrogram_segments": [
-       "link_id",
-       "point_order",
-       "position",
-       "distance",
-       "group"
+      "events": [
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "event_id"
       ],
-      "dendrogram_leaves": [
-       "position",
-       "label",
-       "group"
+      "events_evaluated": [
+       "feature",
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_change_id",
+       "excluded_reason"
       ],
-      "sparse_pairs": [
-       "feature_x",
-       "feature_y",
-       "n"
+      "performance_by_equipment": [
+       "feature",
+       "equipment_id",
+       "months",
+       "changes",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
       ],
-      "group_points": [
-       "group",
-       "row_id",
-       "equipment_id"
+      "holdout_folds": [
+       "feature",
+       "event_id",
+       "trial",
+       "forget_factor",
+       "weight",
+       "detected",
+       "lead_time_days",
+       "false_positives",
+       "parameters_changed"
+      ],
+      "trials": [
+       "feature",
+       "trial",
+       "forget_factor",
+       "weight",
+       "score"
       ]
      },
      "charts": [
-      "dendrogram",
-      "correlation_heatmap",
-      "group_pairs",
-      "feature_groups",
-      "group_summary"
+      "ewma_series",
+      "confidence_series",
+      "parameters",
+      "changes",
+      "tuning_history"
      ],
-     "derived": []
+     "derived": [
+      "change_scores"
+     ]
     },
-    "pairwise_relationships": {
-     "title": "Pairwise relationships",
-     "description": "Scatter plots, correlations and histograms of a handful of features, to check how they relate.",
+    "detect": {
+     "title": "Detect changes",
+     "description": "Applies given EWMA settings to each feature and lists the changes; no search.",
      "typical_runtime": "seconds",
      "stability": "stable",
-     "events": "unused",
+     "events": "optional",
      "requires_role": null,
      "requires_columns": [],
      "extra_inputs": [],
-     "min_rows": 3,
+     "min_rows": 30,
      "config": {
-      "features": null,
-      "method": "pearson",
-      "max_points": 2000,
-      "min_periods": 30,
-      "histogram_bins": 10,
-      "scope": "within_equipment"
+      "ewma": null,
+      "min_days_to_event": 10.0,
+      "reset_after_gap_days": null,
+      "direction": "both",
+      "max_lead_days": null,
+      "reset_after_events": false
      },
      "summary": [
       "features",
-      "rows",
-      "rows_drawn",
-      "strongest_pair",
-      "strongest_correlation",
-      "scope",
-      "sparse_pairs"
+      "direction",
+      "total_changes",
+      "positive_changes",
+      "negative_changes",
+      "equipment_count",
+      "events_used",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days"
      ],
      "tables": {
-      "pair_correlations": [
-       "feature_x",
-       "feature_y",
-       "correlation",
-       "n"
-      ],
-      "pair_points": [
-       "row_id",
-       "equipment_id"
-      ],
-      "histograms": [
+      "parameters": [
        "feature",
-       "bin_left",
-       "bin_right",
-       "count"
+       "pre_n",
+       "forget_factor",
+       "weight",
+       "threshold",
+       "mag_limit",
+       "direction",
+       "tuning_method",
+       "best_score",
+       "positive_changes",
+       "negative_changes"
       ],
-      "feature_ranges": [
+      "changes": [
+       "change_id",
        "feature",
-       "min",
-       "max",
-       "mean",
-       "std"
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_confidence",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
       ],
-      "sparse_pairs": [
-       "feature_x",
-       "feature_y",
-       "n"
+      "series": [
+       "feature",
+       "equipment_id",
+       "timestamp",
+       "value",
+       "ewma_mean",
+       "confidence"
+      ],
+      "events": [
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "event_id"
+      ],
+      "events_evaluated": [
+       "feature",
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_change_id",
+       "excluded_reason"
+      ],
+      "performance_by_equipment": [
+       "feature",
+       "equipment_id",
+       "months",
+       "changes",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
       ]
      },
      "charts": [
-      "pair_grid",
-      "pair_correlations",
-      "histograms"
+      "ewma_series",
+      "confidence_series",
+      "parameters",
+      "changes"
+     ],
+     "derived": [
+      "change_scores"
+     ]
+    },
+    "generate_alerts": {
+     "title": "Generate alerts",
+     "description": "Combines the confidence scores of the chosen features into one score, raises an alert where it stays above a threshold, and scores the alerts against events.",
+     "typical_runtime": "tens_of_seconds",
+     "stability": "stable",
+     "events": "optional",
+     "requires_role": null,
+     "requires_columns": [],
+     "extra_inputs": [],
+     "min_rows": 30,
+     "config": {
+      "features": null,
+      "max_lead_days": null,
+      "min_days_to_event": 10.0,
+      "objective": "auto",
+      "reset_after_gap_days": null,
+      "evaluation_window": 1,
+      "ewma": null,
+      "min_alerts": 5,
+      "reset_after_events": false,
+      "direction": "both",
+      "max_alerts": 20,
+      "n_trials": 50,
+      "prediction_threshold": null,
+      "counter_threshold": null
+     },
+     "summary": [
+      "features",
+      "direction",
+      "objective",
+      "events_used",
+      "prediction_threshold",
+      "counter_threshold",
+      "alerts_total",
+      "tp",
+      "fn",
+      "fp",
+      "recall_pct",
+      "precision_pct",
+      "f1_pct",
+      "lead_time_min_days",
+      "lead_time_p10_days",
+      "lead_time_median_days",
+      "lead_time_p90_days",
+      "lead_time_max_days",
+      "events_detectable",
+      "events_excluded",
+      "max_lead_days",
+      "best_score",
+      "holdout_recall_pct",
+      "holdout_precision_pct",
+      "holdout_f1_pct",
+      "holdout_parameter_changes",
+      "holdout_folds"
+     ],
+     "tables": {
+      "alerts": [
+       "alert_id",
+       "equipment_id",
+       "start_time",
+       "end_time",
+       "n_points",
+       "peak_score",
+       "dominant_direction",
+       "status",
+       "lead_time_days",
+       "matched_event_id"
+      ],
+      "events_evaluated": [
+       "event_id",
+       "equipment_id",
+       "timestamp",
+       "event_type",
+       "status",
+       "lead_time_days",
+       "matched_alert_id",
+       "excluded_reason"
+      ],
+      "detections": [
+       "equipment_id",
+       "timestamp",
+       "logged",
+       "classification",
+       "lead_time_days"
+      ],
+      "confusion": [
+       "actual",
+       "predicted",
+       "count"
+      ],
+      "score_series": [
+       "equipment_id",
+       "timestamp",
+       "score",
+       "alert_id"
+      ],
+      "score_contributions": [
+       "equipment_id",
+       "timestamp",
+       "feature",
+       "contribution",
+       "value"
+      ],
+      "confidence_by_equipment": [
+       "equipment_id",
+       "feature",
+       "mean_confidence",
+       "max_confidence",
+       "min_confidence",
+       "sum_confidence",
+       "abs_mean_confidence"
+      ],
+      "trials": [
+       "trial",
+       "prediction_threshold",
+       "counter_threshold",
+       "score"
+      ],
+      "performance_by_equipment": [
+       "equipment_id",
+       "months",
+       "alerts",
+       "events",
+       "events_excluded",
+       "tp",
+       "fn",
+       "fp",
+       "recall_pct",
+       "false_alarms_per_month"
+      ],
+      "holdout_folds": [
+       "event_id",
+       "trial",
+       "prediction_threshold",
+       "counter_threshold",
+       "detected",
+       "lead_time_days",
+       "false_positives",
+       "parameters_changed"
+      ]
+     },
+     "charts": [
+      "alerts_timeline",
+      "confidence_by_equipment",
+      "alert_contributions",
+      "confusion",
+      "detections",
+      "alerts"
      ],
      "derived": []
     },
-    "select_features": {
-     "title": "Build reduced dataset",
-     "description": "Keeps the chosen features (by default one per group plus every ungrouped feature) and returns the reduced dataset.",
-     "typical_runtime": "seconds",
+    "cluster_change_types": {
+     "title": "Cluster change types",
+     "description": "Groups the detected changes of one feature by the shape of the signal around them and lets you name the groups.",
+     "typical_runtime": "tens_of_seconds",
      "stability": "stable",
      "events": "unused",
      "requires_role": null,
      "requires_columns": [],
      "extra_inputs": [],
-     "min_rows": 3,
+     "min_rows": 30,
      "config": {
-      "features": null,
-      "min_periods": 30,
-      "similarity_threshold": 0.75,
-      "scope": "within_equipment",
-      "context_columns": null
+      "feature": null,
+      "window_before": 20,
+      "ewma": null,
+      "window_after": 20,
+      "direction": "both",
+      "n_clusters": null,
+      "tags": {}
      },
      "summary": [
-      "features_selected",
-      "features_dropped",
-      "context_columns",
-      "rows",
-      "columns"
+      "feature",
+      "n_changes",
+      "n_clusters",
+      "n_clusters_automatic",
+      "silhouette_avg",
+      "tagged_clusters"
      ],
      "tables": {
-      "selection": [
-       "feature",
-       "selected",
-       "group",
-       "similarity_score",
-       "recommended",
-       "reason"
+      "change_clusters": [
+       "change_id",
+       "equipment_id",
+       "direction",
+       "start_time",
+       "end_time",
+       "cluster",
+       "change_type",
+       "silhouette"
+      ],
+      "cluster_members": [
+       "cluster",
+       "change_id",
+       "step",
+       "value_normalised"
+      ],
+      "cluster_centres": [
+       "cluster",
+       "step",
+       "value_normalised"
+      ],
+      "silhouette_by_k": [
+       "n_clusters",
+       "silhouette_avg"
+      ],
+      "cluster_summary": [
+       "cluster",
+       "n_changes",
+       "positive_changes",
+       "negative_changes",
+       "mean_silhouette",
+       "change_type"
       ]
      },
      "charts": [
-      "selection"
+      "cluster_shapes",
+      "silhouette_by_k",
+      "silhouette_samples",
+      "cluster_summary"
      ],
-     "derived": [
-      "selected_features"
-     ]
+     "derived": []
     }
    }
   },
@@ -2174,15 +2174,15 @@
      "min_rows": 14,
      "config": {
       "equipment_id": null,
-      "max_forecast_days": 180,
       "feature": null,
-      "strict_reliability_gate": true,
+      "max_forecast_days": 180,
       "critical_days": 1.0,
       "threshold_type": "upper",
       "stale_after_days": 7,
       "threshold": null,
       "backtest_holdout_days": 0,
       "data_window_days": 30,
+      "start_after_reset": true,
       "changepoint_threshold": 0.01,
       "future_days": 14,
       "apply_smoothing": false,
@@ -2296,15 +2296,15 @@
      "min_rows": 14,
      "config": {
       "equipment_ids": null,
-      "max_forecast_days": 180,
       "feature": null,
-      "strict_reliability_gate": true,
+      "max_forecast_days": 180,
       "critical_days": 1.0,
       "threshold_type": "upper",
       "stale_after_days": 7,
       "threshold": null,
       "backtest_holdout_days": 0,
       "data_window_days": 30,
+      "start_after_reset": true,
       "changepoint_threshold": 0.01,
       "future_days": 14,
       "apply_smoothing": false,

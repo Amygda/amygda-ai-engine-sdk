@@ -151,6 +151,8 @@ class Run:
         resolved_config: the config with defaults filled in (set once the run has started).
         seed: random seed of the run.
         dataset_id, events_dataset_id, inputs: the data the run uses.
+        source: ``{"run_id", "derived"}`` when the run read a derived output of an earlier
+            run without saving it, else ``None``.
         error: why the run failed (``code``, ``message``, ``details``), else ``None``.
         saved_datasets: derived output name → id of the dataset it was saved as.
         created_at, started_at, finished_at: timestamps (UTC).
@@ -172,6 +174,7 @@ class Run:
         self.dataset_id: str | None = None
         self.events_dataset_id: str | None = None
         self.inputs: dict[str, str] = {}
+        self.source: dict[str, str] | None = None
         self.error: RunError | None = None
         self.saved_datasets: dict[str, str] = {}
         self.created_at: datetime | None = None
@@ -193,6 +196,7 @@ class Run:
         self.dataset_id = data.get("dataset_id")
         self.events_dataset_id = data.get("events_dataset_id")
         self.inputs = dict(data.get("inputs") or {})
+        self.source = dict(data["source"]) if data.get("source") else None
         self.error = RunError.model_validate(data["error"]) if data.get("error") else None
         self.saved_datasets = dict(data.get("saved_datasets") or {})
         self.created_at = parse_time(data.get("created_at"))
@@ -566,42 +570,85 @@ class Result:
         }
 
     def reproduce(self) -> str:
-        """Return a Python snippet that runs the same analysis again.
+        """Return a Python script that runs the same analysis again, now or later.
 
-        The snippet re-attaches to the session, uses the same dataset, the resolved config and
-        the same seed, so it gives the same numbers as long as the data is unchanged (compare
-        ``result.provenance.data_fingerprint``).
+        While the session is open the script re-attaches to it and reuses its data. Once the
+        session has ended (closed, deleted or expired) it starts a new session and rebuilds the
+        input: samples are loaded again, outputs of earlier runs are recreated by re-running
+        those runs, and uploaded data is uploaded again from what you put in the script's
+        ``SOURCES`` (the same file path or DataFrame). The resolved config and the seed are
+        fixed, so the numbers match as long as the data is the same (the script compares
+        ``result.provenance.data_fingerprint`` with the original).
         """
         run = self.run
+        plan = _Reproduction(run._session)
+        if run.source:
+            main = plan.derived_input(run.source["run_id"], run.source["derived"])
+        else:
+            main = plan.dataset(str(run.dataset_id))
         arguments = [
             f"    {run.module!r},",
             f"    {run.operation!r},",
-            "    dataset,",
+            f"    {main},",
             "    config=" + _indent_literal(self.config) + ",",
         ]
-        arguments.append(
-            f"    events={run.events_dataset_id!r},"
-            + ("" if run.events_dataset_id else "  # no events were used")
-        )
+        if run.events_dataset_id:
+            arguments.append(f"    events={plan.dataset(run.events_dataset_id)},")
+        else:
+            arguments.append("    events=None,  # no events were used")
         if run.inputs:
-            arguments.append("    inputs=" + _indent_literal(run.inputs) + ",")
+            refs = ", ".join(f"{key!r}: {plan.dataset(value)}" for key, value in run.inputs.items())
+            arguments.append(f"    inputs={{{refs}}},")
         arguments.append(f"    seed={self.provenance.seed},")
-        dataset_note = f"  # {self.provenance.dataset_name}" if self.provenance.dataset_name else ""
+        fingerprint = self.provenance.data_fingerprint
         lines = [
             f"# Reproduces run {run.id} ({run.module}.{run.operation}).",
-            f"# Data fingerprint then: {self.provenance.data_fingerprint or 'unknown'}; "
+            f"# Data fingerprint then: {fingerprint or 'unknown'}; "
             f"core version: {self.provenance.core_version or 'unknown'}.",
-            "from amygda_ai_engine_sdk import Client",
+            "from amygda_ai_engine_sdk import Client, NotFoundError",
             "",
+        ]
+        if plan.sources:
+            lines += [
+                "# Needed only once the original session has ended: the same data you uploaded,",
+                "# as a file path or a DataFrame.",
+                "SOURCES = {",
+                *(f"    {label!r}: None,  # {note}" for label, note in plan.sources.items()),
+                "}",
+                "",
+            ]
+        lines += [
             "client = Client()  # reads AIENGINE_API_KEY and AIENGINE_BASE_URL",
-            f"session = client.get_session({run._session.id!r})",
-            f"dataset = session.dataset({run.dataset_id!r}){dataset_note}",
+            "data = {}",
+            "try:",
+            "    # The original session, while it is still open: reuse its data.",
+            f"    session = client.get_session({run._session.id!r})",
+            *(f"    {line}" for line in plan.live),
+            "except NotFoundError:",
+            "    # The session has ended: start a new one and rebuild the same input.",
+        ]
+        if plan.sources:
+            lines += [
+                "    missing = [label for label, value in SOURCES.items() if value is None]",
+                "    if missing:",
+                "        raise ValueError(",
+                f'            "Session {run._session.id} has ended. Set SOURCES[...] to the same data "',
+                '            f"for {missing} and run this again."',
+                "        )",
+            ]
+        lines += [
+            f"    session = client.session(name={'reproduce ' + run.id!r}, keep=True)",
+            *(f"    {line}" for line in plan.rebuild),
             "result = session.run(",
             *arguments,
             ")",
             "print(result.summary)",
-            "print(result.provenance.data_fingerprint)",
         ]
+        if fingerprint:
+            lines += [
+                f"if result.provenance.data_fingerprint != {fingerprint!r}:",
+                '    print("The data differs from the original run, so the numbers can differ.")',
+            ]
         return "\n".join(lines) + "\n"
 
     def __repr__(self) -> str:
@@ -615,6 +662,119 @@ class Result:
 def _indent_literal(value: Any) -> str:
     text = pprint.pformat(value, indent=1, width=88, sort_dicts=False)
     return text.replace("\n", "\n    ")
+
+
+class _Reproduction:
+    """Works out how to get every input of a run, in the original session and in a new one.
+
+    ``live`` re-attaches to the datasets of the open session; ``rebuild`` recreates them in a
+    new session (samples loaded again, run outputs recreated by re-running the run, uploads
+    from ``SOURCES``). Datasets go into ``data[<name>]``.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self.live: list[str] = []
+        self.rebuild: list[str] = []
+        self.sources: dict[str, str] = {}
+        self._live_done: dict[str, str] = {}
+        self._rebuilt: dict[str, str] = {}
+        self._labels: set[str] = set()
+        self._steps = 0
+
+    def _label(self, name: str) -> str:
+        label, number = name or "dataset", 2
+        while label in self._labels:
+            label, number = f"{name}_{number}", number + 1
+        self._labels.add(label)
+        return label
+
+    def dataset(self, dataset_id: str) -> str:
+        """``data[<label>]`` for a dataset the run reads directly."""
+        if dataset_id not in self._live_done:
+            ref = self._rebuild_dataset(dataset_id)
+            self._live_done[dataset_id] = ref
+            self.live.append(f"{ref} = session.dataset({dataset_id!r})")
+        return self._live_done[dataset_id]
+
+    def derived_input(self, run_id: str, name: str) -> str:
+        """A derived output used without saving it (``Result.derived_input``)."""
+        self.live.append(f"source = session.get_run({run_id!r}).result()")
+        self.rebuild.append(f"source = {self._rerun(run_id, save=None)}")
+        return f"source.derived_input({name!r})"
+
+    def _rebuild_dataset(self, dataset_id: str) -> str:
+        if dataset_id in self._rebuilt:
+            return self._rebuilt[dataset_id]
+        try:
+            dataset = self._session.dataset(dataset_id)
+        except NotFoundError:
+            label = self._label(dataset_id)
+            ref = f"data[{label!r}]"
+            self.sources[label] = f"dataset {dataset_id}, no longer in the session"
+            self.rebuild.append(f"{ref} = session.upload(SOURCES[{label!r}], name={label!r})")
+            self._rebuilt[dataset_id] = ref
+            return ref
+        label = self._label(dataset.name)
+        ref = f"data[{label!r}]"
+        source = dataset.source or {}
+        kind = source.get("type") or dataset.origin
+        upload = "upload_events" if dataset.kind == "events" else "upload"
+        mapping = f", mapping={dataset.mapping!r}" if dataset.mapping else ""
+        if kind == "sample" and source.get("sample"):
+            self.rebuild.append(
+                f"{ref} = session.load_sample({source['sample']!r}, name={label!r}, "
+                "with_events=False)"
+            )
+        elif kind == "derived" and source.get("run_id"):
+            step = self._rerun(str(source["run_id"]), save=str(source.get("name") or ""))
+            self.rebuild.append(
+                f"{ref} = session.dataset({step}.saved_datasets[{source.get('name')!r}])"
+            )
+        else:
+            if kind == "upload" and source.get("filename"):
+                note = f"uploaded as {source['filename']}"
+            elif kind == "connector":
+                where = source.get("table") or source.get("query") or "a database"
+                note = f"loaded from {where}"
+            else:
+                note = f"the data of dataset {dataset_id}"
+            self.sources[label] = note
+            self.rebuild.append(
+                f"{ref} = session.{upload}(SOURCES[{label!r}], name={label!r}{mapping})"
+            )
+        self._rebuilt[dataset_id] = ref
+        if dataset.kind != "events" and dataset.events_dataset_id and kind != "derived":
+            events = self._rebuild_dataset(dataset.events_dataset_id)
+            self.rebuild.append(f"{ref} = {ref}.link_events({events})")
+        return ref
+
+    def _rerun(self, run_id: str, *, save: str | None) -> str:
+        """Lines that run an earlier run again in the new session; returns the result's name."""
+        earlier = self._session.get_run(run_id)
+        if earlier.source:
+            source_step = self._rerun(earlier.source["run_id"], save=None)
+            data = f"{source_step}.derived_input({earlier.source['derived']!r})"
+        else:
+            data = self._rebuild_dataset(str(earlier.dataset_id))
+        arguments = [repr(earlier.module), repr(earlier.operation), data]
+        arguments.append(f"config={earlier.resolved_config or earlier.config!r}")
+        if earlier.events_dataset_id:
+            arguments.append(f"events={self._rebuild_dataset(earlier.events_dataset_id)}")
+        else:
+            arguments.append("events=None")
+        if earlier.inputs:
+            refs = ", ".join(
+                f"{key!r}: {self._rebuild_dataset(value)}" for key, value in earlier.inputs.items()
+            )
+            arguments.append(f"inputs={{{refs}}}")
+        arguments.append(f"seed={earlier.seed}")
+        if save:
+            arguments.append(f"save_derived=[{save!r}]")
+        self._steps += 1
+        name = f"step_{self._steps}"
+        self.rebuild.append(f"{name} = session.run({', '.join(arguments)})  # was {run_id}")
+        return name
 
 
 class _ProgressDisplay:

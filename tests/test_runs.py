@@ -407,17 +407,35 @@ def test_to_dict_is_json_safe(result, helpers):
     assert record["charts"] == ["ewma_series"]
 
 
-def test_reproduce_snippet_reruns_the_same_analysis(api, client, result, helpers, monkeypatch):
-    snippet = result.reproduce()
-    compile(snippet, "<reproduce>", "exec")
-    assert f"client.get_session('{helpers.SID}')" in snippet
-    assert f"session.dataset('{helpers.DS}')  # rail_demo" in snippet
-    assert "seed=42," in snippet and "sha256:3b1f0c" in snippet
-    assert "events='ds_01jdw3k8q2m5x7r9t1v3y5z7c1'," in snippet
+EVENTS_DS = "ds_01jdw3k8q2m5x7r9t1v3y5z7c1"
 
-    # Execute it against the fake API and check the request it makes.
+
+def _events_dataset(helpers):
+    return dict(
+        helpers.load("dataset"),
+        id=EVENTS_DS,
+        name="rail_events",
+        kind="events",
+        origin="sample",
+        source={"type": "sample", "sample": "rail_events"},
+        events_dataset_id=None,
+    )
+
+
+def test_reproduce_reattaches_while_the_session_is_open(api, client, result, helpers, monkeypatch):
     base = f"/v1/sessions/{helpers.SID}"
     api.add("GET", f"{base}/datasets/{helpers.DS}", helpers.load("dataset"))
+    api.add("GET", f"{base}/datasets/{EVENTS_DS}", _events_dataset(helpers))
+    snippet = result.reproduce()
+    compile(snippet, "<reproduce>", "exec")
+    assert f"session = client.get_session('{helpers.SID}')" in snippet
+    assert f"data['rail_demo'] = session.dataset('{helpers.DS}')" in snippet
+    assert "'rail_demo': None,  # uploaded as rail_demo.csv" in snippet
+    assert "data['rail_events'] = session.load_sample('rail_events'" in snippet
+    assert "events=data['rail_events']," in snippet
+    assert "seed=42," in snippet and "sha256:3b1f0c" in snippet
+
+    # Execute it against the fake API while the session is open.
     done = dict(helpers.load("run"), state="succeeded", progress=1.0)
     api.add("POST", f"{base}/runs", httpx.Response(202, json=done))
     api.add("GET", f"{base}/runs/{helpers.RUN}", done)
@@ -428,22 +446,85 @@ def test_reproduce_snippet_reruns_the_same_analysis(api, client, result, helpers
     assert body["module"] == "change_detection" and body["operation"] == "tune"
     assert body["dataset_id"] == helpers.DS and body["seed"] == 42
     assert body["config"] == result.config
-    assert body["events_dataset_id"] == "ds_01jdw3k8q2m5x7r9t1v3y5z7c1"
+    assert body["events_dataset_id"] == EVENTS_DS
     assert namespace["result"].summary == result.summary
 
 
-def test_reproduce_without_events_and_with_inputs(api, session, helpers, path):
+def test_reproduce_after_the_session_ended_asks_for_the_uploaded_data(
+    api, client, result, helpers, monkeypatch
+):
+    base = f"/v1/sessions/{helpers.SID}"
+    api.add("GET", f"{base}/datasets/{helpers.DS}", helpers.load("dataset"))
+    api.add("GET", f"{base}/datasets/{EVENTS_DS}", _events_dataset(helpers))
+    snippet = result.reproduce()
+    api.routes.pop(("GET", base))  # the session has ended
+    monkeypatch.setattr("amygda_ai_engine_sdk.Client", lambda: client)
+    with pytest.raises(ValueError, match=r"has ended\. Set SOURCES"):
+        exec(snippet, {})
+    rebuild = snippet.split("except NotFoundError:")[1]
+    assert "session = client.session(name='reproduce run_" in rebuild
+    assert (
+        "data['rail_demo'] = session.upload(SOURCES['rail_demo'], name='rail_demo', mapping="
+        in rebuild
+    )
+    assert "data['rail_demo'] = data['rail_demo'].link_events(data['rail_events'])" not in rebuild
+
+
+def test_reproduce_rebuilds_derived_data_by_rerunning_the_earlier_run(api, session, helpers, path):
+    base = f"/v1/sessions/{helpers.SID}"
+    derived = dict(
+        helpers.load("dataset"),
+        id="ds_scores",
+        name="tune_change_scores",
+        origin="derived",
+        source={"type": "derived", "run_id": "run_tune", "name": "change_scores"},
+        events_dataset_id=EVENTS_DS,
+    )
+    sample = dict(
+        helpers.load("dataset"),
+        id="ds_sample",
+        name="rail_sample",
+        origin="sample",
+        source={"type": "sample", "sample": "rail"},
+        events_dataset_id=EVENTS_DS,
+    )
+    earlier = dict(
+        helpers.load("run"),
+        id="run_tune",
+        state="succeeded",
+        dataset_id="ds_sample",
+        events_dataset_id=EVENTS_DS,
+        resolved_config={"n_trials": 30},
+        seed=7,
+    )
+    api.add("GET", f"{base}/datasets/ds_scores", derived)
+    api.add("GET", f"{base}/datasets/ds_sample", sample)
+    api.add("GET", f"{base}/datasets/{EVENTS_DS}", _events_dataset(helpers))
+    api.add("GET", f"{base}/runs/run_tune", earlier)
     done = dict(
         helpers.load("run"),
         state="succeeded",
+        dataset_id="ds_scores",
         events_dataset_id=None,
-        inputs={"secondary": "ds_two"},
+        inputs={"secondary": "ds_sample"},
     )
     api.add("GET", f"{path}/result", helpers.load("run_result"))
     snippet = Run(session, done).result().reproduce()
     compile(snippet, "<reproduce>", "exec")
+    assert "SOURCES" not in snippet  # everything can be rebuilt without the user's files
     assert "events=None,  # no events were used" in snippet
-    assert "inputs={'secondary': 'ds_two'}," in snippet
+    assert "inputs={'secondary': data['rail_sample']}," in snippet
+    assert "data['rail_sample'] = session.load_sample('rail', name='rail_sample'" in snippet
+    assert "data['rail_sample'] = data['rail_sample'].link_events(data['rail_events'])" in snippet
+    assert (
+        "step_1 = session.run('change_detection', 'tune', data['rail_sample'], "
+        "config={'n_trials': 30}, events=data['rail_events'], seed=7, "
+        "save_derived=['change_scores'])  # was run_tune"
+    ) in snippet
+    assert (
+        "data['tune_change_scores'] = session.dataset(step_1.saved_datasets['change_scores'])"
+        in snippet
+    )
 
 
 def test_suggestion_explain(helpers):

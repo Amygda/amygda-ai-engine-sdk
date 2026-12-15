@@ -8,8 +8,9 @@ record of every run have to live on disk between steps. Everything is kept in on
   answers (:func:`set_profile`). Never the API key.
 - ``runs.jsonl``: one JSON line per recorded run: the question it answered, the config used,
   what was changed from the suggestion and why, summary, warnings and provenance.
-- ``reproduce/<run_id>.py``: a script that re-runs that one analysis in the same session
-  (``Result.reproduce()``); it stops working when the session ends.
+- ``reproduce/<run_id>.py``: a script that re-runs that one analysis (``Result.reproduce()``):
+  in the same session while it is open; after it ends, in a new one, which needs the uploaded
+  files filled into the script's ``SOURCES``.
 - ``rerun.py``: one standalone script that rebuilds every recorded step in a **new** session,
   from the data sources given to :func:`source`. Rewritten after every :func:`record`.
 - ``figures/``: charts written with :func:`figure`, :func:`fleet_figure` and :func:`review_page`.

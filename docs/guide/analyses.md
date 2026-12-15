@@ -62,7 +62,20 @@ impact = session.explainability.feature_impact(labelled)
 
 ## Repeat an analysis
 
-The same data, settings and seed always give the same result. `result.reproduce()` returns
-code that re-runs exactly this analysis.
+The same data, settings and seed always give the same result. `result.reproduce()` returns a
+script that re-runs exactly this analysis:
+
+```python
+from pathlib import Path
+
+Path("reproduce.py").write_text(result.reproduce())
+```
+
+While the session is open, the script re-attaches to it (`ses_…` is the session, `ds_…` a
+dataset in it). Once the session has ended, it starts a new session and rebuilds the input:
+samples are loaded again, results of earlier steps are recreated by running those steps again,
+and data you uploaded is uploaded again from the script's `SOURCES`. Fill those in with the
+same file paths or DataFrames. The script compares the data fingerprint with the original run,
+so you know whether the numbers are comparable.
 
 See [`Session`](../reference/session.md) and [`Run`](../reference/runs.md) for every option.
