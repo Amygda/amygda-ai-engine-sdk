@@ -4240,7 +4240,8 @@ class PrognosticsRct(ModuleNamespace):
         critical_days: int | Unset = UNSET,
         stale_after_days: int | Unset = UNSET,
         n_simulations: int | Unset = UNSET,
-        phase1_points: int | Unset = UNSET,
+        phase1_points: int | Unset | None = UNSET,
+        max_exponent: float | Unset | None = UNSET,
         min_remaining_points: int | Unset = UNSET,
         equipment_id: str | Unset | None = UNSET,
         cycle_start: str | Unset | None = UNSET,
@@ -4268,23 +4269,27 @@ class PrognosticsRct(ModuleNamespace):
         current degradation cycle (t is the time since the cycle start, so irregular sampling is
         handled) and continued as 1000 simulated paths from the current level. Each path draws its
         own curve from the uncertainty of the fit and, when the residuals drift, a random walk;
-        measurement noise widens the band of simulated readings but does not decide the crossing.
-        `remaining_cycles` is the median number of readings until a path first reaches the
-        threshold (1 = the next reading); the lower and upper values are the 10th and 90th
-        percentiles. Paths that do not cross within the look-ahead (twice the forecast horizon, at
-        least 60 readings) count as crossing later, so a percentile is empty when it lies beyond
-        the look-ahead and `crossing_probability` says how many paths cross. `remaining_days`
-        converts readings to days with the median sampling interval. Status: `critical` (median at
-        or below the critical limit, counted from the latest reading in the data), `stale` (no
-        recent reading), `warning` (median inside the forecast horizon), `watch` (only the earliest
-        bound inside it), `ok`, `unknown` (no fitted curve). The history chart shows the readings,
-        the cycle start, the median simulated reading with its 80 % band and the predicted
-        crossing; the timeline shows how the estimate evolved along the cycle (its last point is
-        the current estimate). `no_crossing` means fewer than half of the simulated paths reach the
-        threshold within the look-ahead: the signal is not heading there fast enough. The backtest
-        replays the forecast inside past cycles that reached the threshold and reports how far off
-        it was and how often the actual crossing fell inside the 10th-90th percentiles. Run
-        `forecast_fleet` to rank every equipment with the same settings.
+        when the fitted curve heads for the threshold every path heads for it too, so the
+        uncertainty changes how fast the signal gets there, not its direction. Measurement noise
+        widens the band of simulated readings but does not decide the crossing. The curve's linear
+        warm-up and maximum bend, left empty, are chosen by replaying the forecast in the past
+        cycles of every equipment in the data and keeping the pair whose crossings were closest
+        (the summary and a notice say which). `remaining_cycles` is the median number of readings
+        until a path first reaches the threshold (1 = the next reading); the lower and upper values
+        are the 10th and 90th percentiles. Paths that do not cross within the look-ahead (twice the
+        forecast horizon, at least 60 readings) count as crossing later, so a percentile is empty
+        when it lies beyond the look-ahead and `crossing_probability` says how many paths cross.
+        `remaining_days` converts readings to days with the median sampling interval. Status:
+        `critical` (median at or below the critical limit, counted from the latest reading in the
+        data), `stale` (no recent reading), `warning` (median inside the forecast horizon), `watch`
+        (only the earliest bound inside it), `ok`, `unknown` (no fitted curve). The history chart
+        shows the readings, the cycle start, the median simulated reading with its 80 % band and
+        the predicted crossing; the timeline shows how the estimate evolved along the cycle (its
+        last point is the current estimate). `no_crossing` means fewer than half of the simulated
+        paths reach the threshold within the look-ahead: the signal is not heading there fast
+        enough. The backtest replays the forecast inside past cycles that reached the threshold and
+        reports how far off it was and how often the actual crossing fell inside the 10th-90th
+        percentiles. Run `forecast_fleet` to rank every equipment with the same settings.
 
         Typical run time: seconds.
 
@@ -4331,6 +4336,16 @@ class PrognosticsRct(ModuleNamespace):
         - `start_value` (float): The fitted start of the curve.
         - `converged` (bool)
         - `resampled_hourly` (bool)
+        - `phase1_points_used` (int): The linear warm-up the curve was fitted with.
+        - `max_exponent_used` (float): The maximum bend the curve was fitted with.
+        - `curve_settings_source` (string): given (both set in the config), past_cycles (chosen
+          from forecasts replayed in past cycles) or defaults (too few past cycles reached the
+          threshold).
+        - `curve_settings_forecasts` (int): Past forecasts the curve settings were chosen on.
+        - `curve_settings_error_days` (float): Mean error of those past forecasts' crossings with
+          the chosen settings, in days.
+        - `curve_settings_default_error_days` (float): The same with the defaults (a linear warm-up
+          of 15 readings, a maximum bend of 4).
         - `backtest_forecasts` (int): Forecasts replayed inside past cycles.
         - `backtest_coverage` (float): Share of past crossings inside the predicted 10th-90th
           percentiles.
@@ -4382,8 +4397,15 @@ class PrognosticsRct(ModuleNamespace):
             n_simulations: Number of simulated degradation paths the estimate and its bounds come
                 from. Allowed: from 100 up to 20000. Default: `1000`. Advanced.
             phase1_points: While the cycle has at most this many readings the curve is fitted as a
-                straight line (exponent 1); afterwards the exponent is fitted too. Allowed: from 3
-                up to 1000 readings. Default: `30`. Advanced.
+                straight line (exponent 1); afterwards the exponent is fitted too. Left empty, it
+                is chosen from the past cycles of the equipment in the data (15 or 30 readings,
+                whichever predicted their crossings best), else 15. Allowed: from 3 up to 1000
+                readings. Default: chosen from the data. Advanced.
+            max_exponent: How sharply the curve may bend: the largest exponent it may take (1 is a
+                straight line). A low limit keeps noisy cycles from being read as a sudden runaway.
+                Left empty, it is chosen from the past cycles of the equipment in the data (3, 4, 6
+                or 10, whichever predicted their crossings best), else 4. Allowed: from 1 up to 10.
+                Default: chosen from the data. Advanced.
             min_remaining_points: Cycle-start detection only accepts a reset that leaves at least
                 this many readings after it. Allowed: from 3 up to 1000 readings. Default: `30`.
                 Advanced.
@@ -4438,6 +4460,7 @@ class PrognosticsRct(ModuleNamespace):
                 stale_after_days=stale_after_days,
                 n_simulations=n_simulations,
                 phase1_points=phase1_points,
+                max_exponent=max_exponent,
                 min_remaining_points=min_remaining_points,
                 equipment_id=equipment_id,
                 cycle_start=cycle_start,
@@ -4459,7 +4482,8 @@ class PrognosticsRct(ModuleNamespace):
         critical_days: int | Unset = UNSET,
         stale_after_days: int | Unset = UNSET,
         n_simulations: int | Unset = UNSET,
-        phase1_points: int | Unset = UNSET,
+        phase1_points: int | Unset | None = UNSET,
+        max_exponent: float | Unset | None = UNSET,
         min_remaining_points: int | Unset = UNSET,
         equipment_ids: list[str] | Unset | None = UNSET,
         cycle_starts: dict[str, Any] | Unset = UNSET,
@@ -4487,19 +4511,24 @@ class PrognosticsRct(ModuleNamespace):
         to the readings of the current degradation cycle (t is the time since the cycle start, so
         irregular sampling is handled) and continued as 1000 simulated paths from the current
         level. Each path draws its own curve from the uncertainty of the fit and, when the
-        residuals drift, a random walk; measurement noise widens the band of simulated readings but
-        does not decide the crossing. `remaining_cycles` is the median number of readings until a
-        path first reaches the threshold (1 = the next reading); the lower and upper values are the
-        10th and 90th percentiles. Paths that do not cross within the look-ahead (twice the
-        forecast horizon, at least 60 readings) count as crossing later, so a percentile is empty
-        when it lies beyond the look-ahead and `crossing_probability` says how many paths cross.
-        `remaining_days` converts readings to days with the median sampling interval. Status:
-        `critical` (median at or below the critical limit, counted from the latest reading in the
-        data), `stale` (no recent reading), `warning` (median inside the forecast horizon), `watch`
-        (only the earliest bound inside it), `ok`, `unknown` (no fitted curve). Equipment with
-        fewer than 3 readings in its cycle, a failed fit or no crossing stays in the table with its
-        `fit_status` and a message, and the run continues. Turn on the forecast curves or the
-        timelines to chart every equipment (slower), or run `forecast_single` for one of them.
+        residuals drift, a random walk; when the fitted curve heads for the threshold every path
+        heads for it too, so the uncertainty changes how fast the signal gets there, not its
+        direction. Measurement noise widens the band of simulated readings but does not decide the
+        crossing. The curve's linear warm-up and maximum bend, left empty, are chosen by replaying
+        the forecast in the past cycles of every equipment in the data and keeping the pair whose
+        crossings were closest (the summary and a notice say which). `remaining_cycles` is the
+        median number of readings until a path first reaches the threshold (1 = the next reading);
+        the lower and upper values are the 10th and 90th percentiles. Paths that do not cross
+        within the look-ahead (twice the forecast horizon, at least 60 readings) count as crossing
+        later, so a percentile is empty when it lies beyond the look-ahead and
+        `crossing_probability` says how many paths cross. `remaining_days` converts readings to
+        days with the median sampling interval. Status: `critical` (median at or below the critical
+        limit, counted from the latest reading in the data), `stale` (no recent reading), `warning`
+        (median inside the forecast horizon), `watch` (only the earliest bound inside it), `ok`,
+        `unknown` (no fitted curve). Equipment with fewer than 3 readings in its cycle, a failed
+        fit or no crossing stays in the table with its `fit_status` and a message, and the run
+        continues. Turn on the forecast curves or the timelines to chart every equipment (slower),
+        or run `forecast_single` for one of them.
 
         Typical run time: tens_of_seconds.
 
@@ -4537,6 +4566,16 @@ class PrognosticsRct(ModuleNamespace):
         - `most_urgent_equipment_id` (string): The first reporting (not stale) equipment of the
           ranked table; empty when none.
         - `resampled_hourly` (bool)
+        - `phase1_points_used` (int): The linear warm-up the curve was fitted with.
+        - `max_exponent_used` (float): The maximum bend the curve was fitted with.
+        - `curve_settings_source` (string): given (both set in the config), past_cycles (chosen
+          from forecasts replayed in past cycles) or defaults (too few past cycles reached the
+          threshold).
+        - `curve_settings_forecasts` (int): Past forecasts the curve settings were chosen on.
+        - `curve_settings_error_days` (float): Mean error of those past forecasts' crossings with
+          the chosen settings, in days.
+        - `curve_settings_default_error_days` (float): The same with the defaults (a linear warm-up
+          of 15 readings, a maximum bend of 4).
         - `backtest_forecasts` (int): Forecasts replayed inside past cycles.
         - `backtest_coverage` (float): Share of past crossings inside the predicted 10th-90th
           percentiles.
@@ -4589,8 +4628,15 @@ class PrognosticsRct(ModuleNamespace):
             n_simulations: Number of simulated degradation paths the estimate and its bounds come
                 from. Allowed: from 100 up to 20000. Default: `1000`. Advanced.
             phase1_points: While the cycle has at most this many readings the curve is fitted as a
-                straight line (exponent 1); afterwards the exponent is fitted too. Allowed: from 3
-                up to 1000 readings. Default: `30`. Advanced.
+                straight line (exponent 1); afterwards the exponent is fitted too. Left empty, it
+                is chosen from the past cycles of the equipment in the data (15 or 30 readings,
+                whichever predicted their crossings best), else 15. Allowed: from 3 up to 1000
+                readings. Default: chosen from the data. Advanced.
+            max_exponent: How sharply the curve may bend: the largest exponent it may take (1 is a
+                straight line). A low limit keeps noisy cycles from being read as a sudden runaway.
+                Left empty, it is chosen from the past cycles of the equipment in the data (3, 4, 6
+                or 10, whichever predicted their crossings best), else 4. Allowed: from 1 up to 10.
+                Default: chosen from the data. Advanced.
             min_remaining_points: Cycle-start detection only accepts a reset that leaves at least
                 this many readings after it. Allowed: from 3 up to 1000 readings. Default: `30`.
                 Advanced.
@@ -4647,6 +4693,7 @@ class PrognosticsRct(ModuleNamespace):
                 stale_after_days=stale_after_days,
                 n_simulations=n_simulations,
                 phase1_points=phase1_points,
+                max_exponent=max_exponent,
                 min_remaining_points=min_remaining_points,
                 equipment_ids=equipment_ids,
                 cycle_starts=cycle_starts,
